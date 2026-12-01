@@ -1264,12 +1264,12 @@ document.addEventListener("keydown", e => {
 
 // ---------- Coach Emori's version: labels ----------
 const nSims = beats.filter(b => b.kind === "try").length;
-$("#startmeta").textContent = `≈ ${Math.round(total / 60)} min of video · ${LESSON.scenes.length} chapters · ${checks.length} check-ins · ${nSims} hands-on sims · sound on`;
+$("#startmeta").textContent = `≈ ${Math.round(total / 60)} min of video + a few check-ins`;
 $("#due").textContent = LESSON.due || "";
 if (!NARRATE && !Object.keys(AUDIO).length) {
   const f = document.createElement("span"); f.className = "preview-flag"; f.textContent = "Captions only for now: Coach Emori's narration is on its way";
   $(".top h1").appendChild(f);
-  $("#startmeta").textContent = $("#startmeta").textContent.replace(" · sound on", " · captions only");
+  $("#startmeta").textContent += " · captions only";
   $("#captext").textContent = "Press “Start the lesson” to begin. Read the captions under each slide: they move on by themselves, and ⏸ pauses.";
 }
 
