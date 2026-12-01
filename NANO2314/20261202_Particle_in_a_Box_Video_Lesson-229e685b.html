@@ -760,7 +760,7 @@ SCENES.s5 = {
   init({ svg }) {
     const g = svg.querySelector("#t2g");
     let n = 3;
-    const lamTxt = n => n === 1 ? "2w" : n === 2 ? "w" : `2w/${n}`;
+    const lamTxt = n => n === 1 ? "2w" : n === 2 ? "w" : n % 2 ? `2w/${n}` : `2w/${n} = w/${n / 2}`;
     const draw = () => {
       const x0 = 260, x1 = 1340, y0 = 500;
       g.innerHTML = `${H.walls(x0, x1, 270, 730)}${H.string(n, x0, x1, y0, 170, { dur: 1 + n * .3, r: 12 })}
@@ -1102,8 +1102,8 @@ audio.addEventListener("timeupdate", () => updateTime(audio.currentTime));
 audio.addEventListener("ended", () => beatDone());
 function beatDone() {
   const b = beats[cur];
-  if (b.kind === "check") { waiting = "check"; showCheck(b); playing = false; setPlayIcon(); return; }
-  if (b.kind === "try") { waiting = "try"; showTry(b); playing = false; setPlayIcon(); return; }
+  if (b.kind === "check") { waiting = "check"; showCheck(b); revealPanel(); playing = false; setPlayIcon(); return; }
+  if (b.kind === "try") { waiting = "try"; showTry(b); revealPanel(); playing = false; setPlayIcon(); return; }
   if (cur >= beats.length - 1) { playing = false; setPlayIcon(); return; }
   setTimeout(() => { if (playing && !waiting) enter(cur + 1); }, 380);
 }
@@ -1131,9 +1131,26 @@ function updateTime(t) {
 
 // ---------- panel: check-ins & try ----------
 function hidePanel() { panel.hidden = true; panel.innerHTML = ""; if (sceneApi && sceneApi.closeTry) sceneApi.closeTry(); }
+// The panel opens under the caption, which can be below the fold: bring it into view, then back to the stage after.
+const motion = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+function revealPanel() {
+  setTimeout(() => {   // after layout (not requestAnimationFrame, which waits while the tab is in the background)
+    const r0 = panel.getBoundingClientRect(), block = r0.height > innerHeight ? "start" : "end";
+    const off = () => { const r = panel.getBoundingClientRect(); return !panel.hidden && (r.bottom > innerHeight + 1 || r.top < -1); };
+    if (!off()) return;
+    panel.scrollIntoView({ behavior: motion(), block });
+    setTimeout(() => { if (off()) panel.scrollIntoView({ block }); }, 700);   // some browsers skip smooth scrolling
+  }, 60);
+}
+function revealStage() {
+  const st = $(".stage"), off = () => st && st.getBoundingClientRect().top < -1;
+  if (!off()) return;
+  st.scrollIntoView({ behavior: motion(), block: "start" });
+  setTimeout(() => { if (off()) st.scrollIntoView({ block: "start" }); }, 700);
+}
 function contBtn(label = "Continue ▶") {
   const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-acc continue"; b.textContent = label;
-  b.addEventListener("click", () => { hidePanel(); waiting = null; enter(cur + 1); });
+  b.addEventListener("click", () => { hidePanel(); waiting = null; revealStage(); enter(cur + 1); });
   return b;
 }
 function showCheck(b) {
