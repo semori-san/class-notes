@@ -282,10 +282,8 @@ details.tx p { margin: 4px 0; max-width: 75ch; }
 .askbox { max-width: 80ch; margin: 14px 0 12px; padding: 10px 14px 12px; border: 1px solid var(--line); border-left: 4px solid var(--accent-2); border-radius: 10px; background: var(--surface-2); }
 .askbox h3 { font-family: var(--font-display); font-size: 20px; letter-spacing: .02em; margin: 0 0 6px; }
 .askbox h3 .optl { font-weight: 500; color: var(--muted); font-size: .8em; }
-.askgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
-@media (max-width: 640px) { .askgrid { grid-template-columns: 1fr; } }
 .askbox label { display: block; font-weight: 700; margin: 0 0 3px; font-size: .95em; }
-.muddy { width: 100%; height: 3.4em; min-height: 2.6em; padding: 6px 10px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }
+.muddy { width: 100%; height: 4.2em; min-height: 2.6em; padding: 6px 10px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }
 .preview-flag { display: inline-block; margin-left: 10px; padding: 2px 10px; border-radius: 999px; background: var(--hi-bg); color: var(--ink); border: 1px solid var(--hi); font-size: 13px; font-weight: 700; vertical-align: middle; }
 </style>
 
@@ -349,10 +347,8 @@ details.tx p { margin: 4px 0; max-width: 75ch; }
     <div class="codebox"><span>Check-ins:</span><b class="code" id="hw-code">0 of 5 done</b></div>
     <div class="askbox">
       <h3>Help shape Wednesday's class <span class="optl">(optional · added to your summary)</span></h3>
-      <div class="askgrid">
-        <div><label for="muddy">Still confusing? Any questions?</label><textarea id="muddy" class="muddy"></textarea></div>
-        <div><label for="curious">What would you like to learn more about?</label><textarea id="curious" class="muddy"></textarea></div>
-      </div>
+      <label for="muddy">Still confusing? Any questions? What would you like to learn more about?</label>
+      <textarea id="muddy" class="muddy"></textarea>
     </div>
     <pre class="sumbox" id="summary" aria-live="polite"></pre>
     <div class="row"><button class="btn btn-acc" id="copysum" type="button">Copy summary</button><a class="btn btn-soft" id="canvas-btn" href="#" target="_blank" rel="noopener">Paste it in Canvas ↗</a><span class="note" id="copied"></span></div>
@@ -1001,9 +997,8 @@ function refreshSummary() {
   checks.forEach((c, i) => lines.push(`Check-in ${i + 1} [${c.short || plain(c.q)}]  ${answerText(c, store.answers[c.id])}`));
   const g = store.sims.glow;
   if (g) lines.push("", `Glow finder: last width ${g.w.toFixed(2)} nm → λ ≈ ${g.lam} nm (${g.color})${g.seenVisible ? "; found visible light" : ""}`);
-  const m = (store.muddy || "").trim(), q = (store.curious || "").trim();
-  lines.push("", "Still confusing / my questions: " + (m || "(nothing entered)"));
-  lines.push("Want to learn more about: " + (q || "(nothing entered)"));
+  const m = (store.muddy || "").trim();
+  lines.push("", "Still confusing / questions / want to learn more: " + (m || "(nothing entered)"));
   if (done && !store.finished) { store.finished = new Date().toISOString(); save(); }
   if (store.finished) lines.push("", "Finished: " + new Date(store.finished).toLocaleString());
   box.textContent = lines.join("\n");
@@ -1419,11 +1414,12 @@ for (const a of [$("#canvas-inline"), $("#canvas-btn")]) {
 }
 if (CA && CA.name) { $("#canvas-inline").textContent = `${CA.name} on Canvas`; $("#canvas-btn").textContent = `Paste it in ${CA.name} on Canvas ↗`; }
 const muddy = $("#muddy");
+if ((store.curious || "").trim()) {   // the page had two boxes until 12/01: fold the second one into the first
+  store.muddy = [(store.muddy || "").trim(), store.curious.trim()].filter(Boolean).join("\n\n");
+  delete store.curious; save();
+}
 muddy.value = store.muddy || "";
 muddy.addEventListener("input", () => { store.muddy = muddy.value; save(); refreshSummary(); });
-const curious = $("#curious");
-curious.value = store.curious || "";
-curious.addEventListener("input", () => { store.curious = curious.value; save(); refreshSummary(); });
 $("#copysum").addEventListener("click", async () => {
   const t = $("#summary").textContent;
   try { await navigator.clipboard.writeText(t); $("#copied").textContent = "Copied! Now paste it into the Canvas assignment."; }
