@@ -1,0 +1,1416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}img{max-width:100%}</style>
+<title>The Particle in a Box</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Barlow+Condensed:wght@500;600;700&family=Caveat:wght@500;700&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* Layout: a lecture "player" — dark 16:9 stage (always dark, like a screen in a dim hall),
+   a dock under it for captions / check-ins / sim controls, chapter rail on the right. */
+:root {
+  --bg: #e9edf5;          /* cool paper */
+  --surface: #ffffff;
+  --surface-2: #f3f5fa;
+  --ink: #131a2c;
+  --muted: #586179;
+  --line: #d3d9e6;
+  --accent: #2c55d4;      /* Coach's blue ink */
+  --accent-2: #7447d0;    /* Coach's purple ink */
+  --accent-ink: #ffffff;
+  --hi: #b97900;          /* check-in amber (text on light) */
+  --hi-bg: #fff3d6;
+  --ok: #17804a;
+  --ok-bg: #e2f5ea;
+  --bad: #b3261e;
+  --bad-bg: #fde7e5;
+  --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-math: "STIX Two Text", Cambria, "Times New Roman", serif;
+  --font-hand: "Caveat", "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
+  /* stage: single deliberate dark look */
+  --st-bg: #0b1020;
+  --st-grid: #151d33;
+  --st-chalk: #eef2fb;
+  --st-dim: #b3bdd4;
+  --st-blue: #82a8ff;
+  --st-purple: #c6a6ff;
+  --st-hi: #ffd45c;
+  --st-card: #121a30;
+  --st-line: #2a3555;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c111d; --surface: #141b2b; --surface-2: #1a2236; --ink: #e8ecf5; --muted: #9ba5bc; --line: #29324a;
+    --accent: #8fb0ff; --accent-2: #c3a6ff; --accent-ink: #0c111d; --hi: #ffcd57; --hi-bg: #3a2e10;
+    --ok: #6ad69a; --ok-bg: #12301f; --bad: #ff9b92; --bad-bg: #3a1714; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c111d; --surface: #141b2b; --surface-2: #1a2236; --ink: #e8ecf5; --muted: #9ba5bc; --line: #29324a;
+  --accent: #8fb0ff; --accent-2: #c3a6ff; --accent-ink: #0c111d; --hi: #ffcd57; --hi-bg: #3a2e10;
+  --ok: #6ad69a; --ok-bg: #12301f; --bad: #ff9b92; --bad-bg: #3a1714; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 1320px; margin: 0 auto; padding-block: 18px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+button, input, select { font: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* header */
+.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; margin-bottom: 14px; }
+.eyebrow { font-family: var(--font-display); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: 14px; color: var(--muted); }
+.top h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(30px, 4.2vw, 48px); line-height: 1; margin: 2px 0 0; letter-spacing: .01em; text-wrap: balance; }
+.top h1 .red { color: #e0342b; }
+:root[data-theme="dark"] .top h1 .red { color: #ff6b5e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .top h1 .red { color: #ff6b5e; } }
+.checks { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+.checks .dots { display: flex; gap: 6px; }
+.checks .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); background: transparent; }
+.checks .dot.done { background: var(--hi); border-color: var(--hi); }
+
+/* main layout */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 18px; align-items: start; }
+@media (max-width: 980px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.player { min-width: 0; }
+
+/* stage */
+.stage { position: relative; width: 100%; aspect-ratio: 16 / 9; max-width: 100%; background: var(--st-bg); border-radius: 12px; overflow: hidden;
+  container-type: inline-size; color: var(--st-chalk); font-family: var(--font-body); isolation: isolate;
+  box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 10px 30px -18px rgba(5,10,30,.6); }
+.stage::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(var(--st-grid) 1px, transparent 1px), linear-gradient(90deg, var(--st-grid) 1px, transparent 1px);
+  background-size: 2.5cqw 2.5cqw; opacity: .55; }
+.stage > svg.layer, .stage > .hlayer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage > .hlayer { pointer-events: none; }
+.stage > .hlayer .live { pointer-events: auto; }
+.stage [data-s] { opacity: 0; transition: opacity .55s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
+.stage [data-s].on { opacity: 1; }
+.stage .hlayer [data-s]:not(.on) { visibility: hidden; transition: opacity .4s ease, visibility 0s .4s; }
+.stage .hlayer [data-s].on { visibility: visible; }
+.stage.instant *, .stage.instant { transition: none !important; animation: none !important; }
+.stage .dim { opacity: .18 !important; }
+.on > .draw > path[pathLength]:not([stroke-dasharray]), .live-draw > path[pathLength]:not([stroke-dasharray]) { stroke-dasharray: 1; animation: draw .9s ease-out both; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.on .drift { animation: drift 2.6s ease-in-out infinite alternate; }
+.on .walk { animation: drift 3.2s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: translateX(0); } to { transform: translateX(46px); } }
+/* particle-in-a-box motions */
+.on .bounce, .on.bounce { animation: bounce 2.6s ease-in-out infinite alternate; }
+.on .bounce-s { animation-name: bounceS; }
+@keyframes bounce { from { transform: translateX(0); } to { transform: translateX(230px); } }
+@keyframes bounceS { from { transform: translateX(0); } to { transform: translateX(160px); } }
+.vib { animation: vib 1.6s ease-in-out infinite; }
+@keyframes vib { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(-1); } }
+.swing { animation: swing 1.8s ease-in-out infinite alternate; }
+@keyframes swing { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
+.on .drop { animation: drop 1.7s ease-in infinite; }
+@keyframes drop { 0%, 15% { transform: translateY(0); opacity: 1; } 60% { transform: translateY(300px); opacity: 1; } 85%, 100% { transform: translateY(300px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .stage *, .stage { transition-duration: .01s !important; } .stage .bounce, .stage .vib, .stage .swing, .stage .drop, .stage .on .bounce { animation: none !important; } }
+
+/* stage typography (scales with stage width via cqw) */
+.hl { position: absolute; }
+.s-head { left: 3.2%; top: 3.6%; }
+.s-head .t { font-family: var(--font-display); font-weight: 700; font-size: 2.6cqw; line-height: 1; color: var(--st-chalk); white-space: nowrap; }
+.s-head .t .n { color: var(--st-dim); font-variant-numeric: tabular-nums; margin-right: .45em; }
+.big { font-family: var(--font-display); font-weight: 700; line-height: .95; letter-spacing: .005em; }
+.hand { font-family: var(--font-hand); font-weight: 700; color: var(--st-hi); }
+.chalk { color: var(--st-chalk); } .dimc { color: var(--st-dim); } .bluec { color: var(--st-blue); } .purc { color: var(--st-purple); } .hic { color: var(--st-hi); }
+.card { background: var(--st-card); border: 1px solid var(--st-line); border-radius: 1.1cqw; padding: 1.4cqw 1.7cqw; }
+.card.solid { background: #10172b; }
+.math { font-size: 2.1cqw; line-height: 1.45; }
+.math i, .eq i { font-family: inherit; font-style: italic; padding-right: .06em; } /* real italic + a little italic correction so V( and Eψ don't collide */
+.math sup, .eq sup { font-size: .62em; line-height: 0; position: relative; top: -.15em; }
+.math, .eq { font-family: var(--font-math); font-variant-numeric: lining-nums; }
+.nw { white-space: nowrap; }
+.fr { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.15; margin: 0 .08em; text-align: center; white-space: nowrap; }
+.fr > span { padding: 0 .18em; }
+.fr > span:first-child { border-bottom: .07em solid currentColor; }
+.fr > span:first-child { padding-bottom: .04em; }
+.fr > span:last-child { padding-top: .16em; }
+.fr.u { font-size: .8em; }
+.math .row2 { display: block; padding-left: 3.1cqw; }
+/* cancelled unit: a diagonal slash, as on paper */
+.strike { text-decoration: none; background: linear-gradient(to top right, transparent calc(50% - .07em), var(--st-hi) calc(50% - .07em), var(--st-hi) calc(50% + .07em), transparent calc(50% + .07em)); }
+/* line breaking on the stage: no orphans, balanced short lines */
+.stage .hlayer { text-wrap: pretty; }
+.stage .hlayer :is(.hand, .big, .pill, .card) { text-wrap: balance; }
+.pill { display: inline-block; padding: .15cqw .8cqw; border-radius: 99cqw; font-family: var(--font-display); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-size: 1.05cqw; }
+.step-n { display: inline-grid; place-items: center; width: 2.3cqw; height: 2.3cqw; border-radius: 50%; background: var(--st-blue); color: var(--st-bg); font-family: var(--font-display); font-weight: 700; font-size: 1.4cqw; margin-right: .8cqw; vertical-align: .15cqw; }
+
+/* svg text defaults */
+svg text { font-family: var(--font-body); fill: var(--st-chalk); }
+svg .lbl { font-size: 30px; fill: var(--st-dim); }
+svg .hand { font-family: var(--font-hand); font-weight: 700; fill: var(--st-hi); font-size: 34px; }
+svg .disp { font-family: var(--font-display); font-weight: 700; }
+
+/* start screen */
+.start { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: radial-gradient(ellipse at 70% 40%, rgba(224,52,43,.18), transparent 55%), rgba(8,12,26,.86); }
+.start-inner { display: grid; gap: 12px; justify-items: center; text-align: center; padding: 16px; max-width: 92%; }
+.start .meta { color: #b9c3dc; font-size: 15px; }
+.btn { appearance: none; border: 0; border-radius: 999px; padding: 10px 18px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.btn-go { background: #ff5a4e; color: #fff; font-size: 18px; padding: 13px 26px; box-shadow: 0 6px 24px -6px rgba(255,90,78,.7); }
+.btn-go:hover { background: #ff7065; }
+.btn-ghost { background: transparent; color: #dfe6f7; border: 1.5px solid #4b5778; }
+.btn-ghost:hover { border-color: #aab6d6; }
+
+/* dock: captions, check-ins, sim controls */
+.dock { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-top: 10px; overflow: hidden; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.cbtn { appearance: none; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 8px; min-width: 40px; height: 38px; padding: 0 10px; display: inline-grid; place-items: center; cursor: pointer; font-weight: 700; font-size: 14px; }
+.cbtn:hover { border-color: var(--accent); }
+.cbtn svg { width: 18px; height: 18px; fill: currentColor; }
+.cbtn.play { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); min-width: 48px; }
+.cbtn[aria-pressed="false"] { opacity: .55; }
+.timeline { flex: 1 1 220px; display: flex; gap: 3px; height: 14px; align-items: stretch; min-width: 160px; cursor: pointer; }
+.seg { position: relative; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; min-width: 6px; }
+.seg .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); opacity: .85; }
+.seg.cur { border-color: var(--accent); }
+.time { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); min-width: 92px; text-align: right; }
+.caption { padding: 14px 16px 16px; font-size: 18px; line-height: 1.55; min-height: 92px; }
+.caption .who { font-family: var(--font-display); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; font-size: 13px; color: var(--accent-2); display: block; margin-bottom: 2px; }
+.caption[hidden] { display: none; }
+.panel { border-top: 1px solid var(--line); padding: 14px 16px 16px; display: grid; gap: 12px; background: var(--surface-2); }
+.panel h3 { margin: 0; font-size: 19px; line-height: 1.35; }
+.panel .tag { font-family: var(--font-display); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: 13px; color: var(--hi); }
+.opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 560px) { .opts { grid-template-columns: minmax(0, 1fr); } }
+.opt { appearance: none; text-align: left; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 10px; padding: 10px 12px; cursor: pointer; font-size: 16px; min-width: 0; }
+.opt:hover:not([disabled]) { border-color: var(--accent); }
+.opt.right { border-color: var(--ok); background: var(--ok-bg); }
+.opt.wrong { border-color: var(--bad); background: var(--bad-bg); }
+.opt[disabled] { cursor: default; }
+.opt.wrong::before { content: "✗ "; color: var(--bad); font-weight: 700; }
+.opt.right::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+.fb { border-radius: 10px; padding: 10px 12px; font-size: 16px; }
+.fb.ok { background: var(--ok-bg); color: var(--ink); border: 1px solid var(--ok); }
+.fb.no { background: var(--bad-bg); color: var(--ink); border: 1px solid var(--bad); }
+.fb.info { background: var(--hi-bg); color: var(--ink); border: 1px solid var(--hi); }
+.row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.numin { width: 9em; padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font-size: 17px; }
+.btn-acc { background: var(--accent); color: var(--accent-ink); }
+.btn-soft { background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); }
+.continue { justify-self: start; }
+.ctl-grid { display: grid; gap: 10px; }
+.ctl { display: grid; grid-template-columns: 150px minmax(0, 1fr) 120px; gap: 10px; align-items: center; }
+@media (max-width: 560px) { .ctl { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+.ctl label { font-weight: 700; font-size: 15px; }
+.ctl output { font-variant-numeric: tabular-nums; font-weight: 700; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.seg-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg-btns button { appearance: none; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 7px 12px; cursor: pointer; font-weight: 700; }
+.seg-btns button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.note { font-size: 14px; color: var(--muted); }
+
+/* narrator view */
+.narr { padding: 14px 16px 16px; display: grid; gap: 10px; }
+@media (min-width: 981px) {
+  body.narrate .layout { grid-template-columns: minmax(0, 1.75fr) minmax(330px, 1fr); }
+  body.narrate .rail .narr { padding: 4px 4px 14px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+  body.narrate .narr-line { font-size: clamp(19px, 1.65vw, 27px); }
+}
+.narr-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; font-family: var(--font-display); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-size: 13px; color: var(--muted); }
+.narr-cue { color: var(--hi); }
+.narr-try { justify-self: start; padding: 7px 14px; font-size: 15px; }
+.narr-line { font-size: clamp(20px, 2.3vw, 27px); line-height: 1.45; text-wrap: pretty; }
+.narr-next { font-size: 15px; color: var(--muted); line-height: 1.45; }
+.narr-rec { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding-top: 10px; border-top: 1px solid var(--line); }
+.narr-rec .btn[disabled] { opacity: .45; cursor: default; box-shadow: none; }
+.narr-rec select { max-width: 220px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); }
+.narr-time { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.5em; }
+.meter { width: 90px; height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; display: inline-block; }
+.meter > span { display: block; height: 100%; width: 0; background: var(--ok); }
+body.recording .stage { box-shadow: 0 0 0 4px #e0342b; }
+body.recording .narr-time::before { content: "● "; color: #e0342b; }
+#n-play { width: 100%; max-width: 520px; }
+
+/* chapter rail */
+.rail { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 4px; }
+.rail h2 { font-family: var(--font-display); font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 2px 6px 6px; font-weight: 600; }
+.chap { appearance: none; border: 0; background: transparent; color: var(--ink); text-align: left; padding: 7px 8px; border-radius: 8px; cursor: pointer; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 15px; }
+.chap:hover { background: var(--surface-2); }
+.chap .n { font-family: var(--font-display); font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chap.cur { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent); }
+.chap.cur .n { color: var(--accent); }
+.chap .st { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chap .ci { color: var(--hi); font-weight: 700; }
+.rail .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.rail .tools a, .rail .tools button { font-size: 14px; }
+.linkbtn { appearance: none; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 8px; padding: 6px 10px; cursor: pointer; text-decoration: none; font-weight: 700; }
+.linkbtn:hover { border-color: var(--accent); }
+
+/* homework + transcript */
+.sheet { margin-top: 26px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: clamp(16px, 3vw, 32px); display: grid; gap: 14px; }
+.sheet h2 { font-family: var(--font-display); font-weight: 700; font-size: 30px; margin: 0; line-height: 1.05; text-wrap: balance; }
+.sheet h3 { font-size: 18px; margin: 10px 0 0; }
+.sheet p, .sheet li { max-width: 70ch; }
+.sheet ol { padding-left: 1.3em; display: grid; gap: 8px; margin: 6px 0; }
+.sheet ol ol { list-style: lower-alpha; margin-top: 6px; }
+.sheet sup { font-size: .7em; }
+.codebox { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; background: var(--hi-bg); border: 1px solid var(--hi); border-radius: 10px; padding: 10px 14px; }
+.codebox b.code { font-family: var(--font-display); font-size: 26px; letter-spacing: .08em; }
+.figs { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 720px) { .figs { grid-template-columns: minmax(0, 1fr); } }
+.figs figure { margin: 0; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+.figs figcaption { font-size: 12px; color: #586179; margin-top: 4px; overflow-wrap: anywhere; }
+.figs img { display: block; width: 100%; height: auto; cursor: zoom-in; }
+.hw-body { display: grid; gap: 16px; }
+/* wide screens: figures ride along beside the questions */
+@media (min-width: 1000px) {
+  .hw-body { grid-template-columns: minmax(0, 1fr) minmax(340px, .82fr); gap: 28px; align-items: start; }
+  .hw-body > .figs { grid-column: 2; grid-row: 1; grid-template-columns: minmax(0, 1fr); position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  .hw-body > ol { grid-column: 1; grid-row: 1; margin-top: 0; }
+}
+.figlink { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: zoom-in; }
+#figzoom { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 96vh; overflow: visible; }
+#figzoom::backdrop { background: rgba(8, 12, 24, .82); }
+#figzoom img { display: block; max-height: 88vh; width: auto; height: auto; background: #fff; border-radius: 10px; padding: 8px; box-sizing: border-box; }
+#figzoom p { color: #fff; text-align: center; margin: 8px 0 0; font-size: 14px; }
+details.tx { margin-top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+details.tx summary { cursor: pointer; font-weight: 700; }
+details.tx h4 { font-family: var(--font-display); font-size: 18px; letter-spacing: .04em; margin: 16px 0 4px; }
+details.tx p { margin: 4px 0; max-width: 75ch; }
+.foot { margin-top: 18px; font-size: 13px; color: var(--muted); }
+.sumbox { white-space: pre-wrap; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 14px; line-height: 1.5; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 0; max-width: 80ch; }
+.askbox { max-width: 80ch; margin: 18px 0 16px; padding: 14px 16px 16px; border: 1px solid var(--line); border-left: 4px solid var(--accent-2); border-radius: 10px; background: var(--surface-2); }
+.askbox h3 { font-family: var(--font-display); font-size: 22px; letter-spacing: .02em; margin: 0 0 2px; }
+.askbox h3 .optl { font-weight: 500; color: var(--muted); font-size: .8em; }
+.askbox .note { margin: 0 0 6px; }
+.askbox label { display: block; font-weight: 700; margin: 10px 0 4px; }
+.muddy { width: 100%; max-width: 80ch; min-height: 72px; padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }
+.preview-flag { display: inline-block; margin-left: 10px; padding: 2px 10px; border-radius: 999px; background: var(--hi-bg); color: var(--ink); border: 1px solid var(--hi); font-size: 13px; font-weight: 700; vertical-align: middle; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow" id="course">NANO 2314</div>
+      <h1>The Particle in a <span class="red">Box</span></h1>
+    </div>
+    <div class="checks" aria-live="polite"><span id="checks-label">Check-ins 0 / 5</span><span class="dots" id="dots"></span></div>
+  </header>
+
+  <div class="layout">
+    <section class="player" aria-label="Lesson player">
+      <div class="stage" id="stage">
+        <svg class="layer" id="svg" viewBox="0 0 1600 900" aria-hidden="true"></svg>
+        <div class="hlayer" id="hl"></div>
+        <div class="start" id="start">
+          <div class="start-inner">
+            <svg width="120" height="129" viewBox="-70 -78 140 150" aria-hidden="true"><use href="#coach" x="-70" y="-78" width="140" height="150"/></svg>
+            <div class="big" style="font-size:clamp(26px,4cqw,54px)">Coach Emori's <span style="color:#82e1ff">pre-class</span> video</div>
+            <div class="meta" style="font-size:1.05em">NANO 2314 · Fall 2026 · for class on <b>Wed 12/02</b></div>
+            <div class="meta" id="startmeta">sound on</div>
+            <div class="row" style="justify-content:center">
+              <button class="btn btn-go" id="go" type="button">▶ Start the lesson</button>
+              <button class="btn btn-ghost" id="resume" type="button" hidden>Resume</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dock">
+        <div class="controls">
+          <button class="cbtn" id="prev" type="button" title="Back one step (←)" aria-label="Back one step"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+          <button class="cbtn play" id="play" type="button" title="Play / pause (space)" aria-label="Play"><svg viewBox="0 0 24 24" id="playicon"><path d="M7 4v16l13-8z"/></svg></button>
+          <button class="cbtn" id="next" type="button" title="Forward one step (→)" aria-label="Forward one step"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+          <div class="timeline" id="timeline" role="group" aria-label="Chapters timeline"></div>
+          <span class="time" id="time">0:00 / 0:00</span>
+          <button class="cbtn" id="speed" type="button" title="Playback speed">1×</button>
+          <button class="cbtn" id="cc" type="button" title="Captions" aria-pressed="true">CC</button>
+        </div>
+        <div class="caption" id="caption" aria-live="polite"><span class="who">Coach Emori</span><span id="captext">Press “Start the lesson” to begin. Turn your sound on.</span></div>
+        <div class="panel" id="panel" hidden></div>
+      </div>
+    </section>
+
+    <aside class="rail" aria-label="Chapters">
+      <h2>Chapters</h2>
+      <div id="chapters" style="display:grid;gap:2px"></div>
+      <div class="tools">
+        <a class="linkbtn" href="#credit">Get credit ↓</a>
+        <a class="linkbtn" href="#transcript">Transcript ↓</a>
+      </div>
+    </aside>
+  </div>
+
+  <section class="sheet" id="credit" aria-labelledby="cr-title">
+    <div class="eyebrow">Homework credit · 10 pts, completion · due <span id="due"></span> on Canvas</div>
+    <h2 id="cr-title">Get credit</h2>
+    <p>Answer all <b>five check-ins</b> in the video (give each one an honest try; a wrong answer won't cost you points). Your code word unlocks below. If you like, add your questions in the box below. Then press <b>Copy summary</b> and paste it into the Canvas assignment's text box. A screenshot of this box works too.</p>
+    <div class="codebox"><span>Code word:</span><b class="code" id="hw-code">🔒 answer all 5 check-ins to unlock</b></div>
+    <div class="askbox">
+      <h3>Help shape Wednesday's class <span class="optl">(optional)</span></h3>
+      <p class="note">I'll read every one before class on Wed 12/02 and plan around them. Big or small, anything goes. Whatever you type here is added to your summary.</p>
+      <label for="muddy">What's still confusing? Any question you have:</label>
+      <textarea id="muddy" class="muddy" placeholder="e.g. I don't see why k has to be 2π/λ"></textarea>
+      <label for="curious">What would you like to learn more about?</label>
+      <textarea id="curious" class="muddy" placeholder="e.g. How do real quantum dots get their colors?"></textarea>
+    </div>
+    <pre class="sumbox" id="summary" aria-live="polite"></pre>
+    <div class="row"><button class="btn btn-acc" id="copysum" type="button">Copy summary</button><span class="note" id="copied"></span></div>
+  </section>
+
+  <details class="tx" id="transcript">
+    <summary>Full transcript</summary>
+    <div id="txbody"></div>
+  </details>
+  <p class="foot">NANO 2314, Fall 2026. Narrated by Coach Emori. Built from the Mon 11/30 particle-in-a-box class (worksheet §1–4) as a head start for Wed 12/02. Your progress is saved in this browser only.</p>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="coachGlow"><stop offset="0" stop-color="#7fe0ff" stop-opacity=".55"/><stop offset="1" stop-color="#7fe0ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="orb" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#d9f6ff"/><stop offset=".45" stop-color="#63c9f5"/><stop offset="1" stop-color="#2b77c9"/></radialGradient>
+    <symbol id="coach" viewBox="-70 -78 140 150" overflow="visible">
+      <circle r="62" fill="url(#coachGlow)"/>
+      <circle r="38" fill="url(#orb)"/>
+      <path d="M-37,-10 C-37,-52 37,-52 37,-10 Z" fill="#ff5a4e"/>
+      <path d="M-37,-10 C-20,-16 20,-16 37,-10" stroke="#c8352b" stroke-width="3" fill="none"/>
+      <path d="M8,-12 C30,-14 52,-10 62,-4 C46,0 22,-2 4,-6 Z" fill="#d23e33"/>
+      <text x="-6" y="-21" font-size="19" font-weight="700" text-anchor="middle" fill="#fff" style="font-family:'Barlow Condensed','Arial Narrow',sans-serif">e⁻</text>
+      <ellipse cx="-12" cy="5" rx="5.5" ry="7.5" fill="#0b1020"/><ellipse cx="12" cy="5" rx="5.5" ry="7.5" fill="#0b1020"/>
+      <circle cx="-10" cy="2" r="1.8" fill="#fff"/><circle cx="14" cy="2" r="1.8" fill="#fff"/>
+      <path d="M-13,19 Q0,29 13,19" stroke="#0b1020" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+      <path d="M-24,26 Q-4,48 16,30" stroke="#ffd45c" stroke-width="2.2" fill="none"/>
+      <rect x="10" y="30" width="18" height="10" rx="4" fill="#d5dcea"/><circle cx="25" cy="35" r="3" fill="#8f9bb8"/>
+    </symbol>
+  </defs>
+</svg>
+
+<script>
+const LESSON = {"title": "The Particle in a Box", "course": "NANO 2314 · Applied Quantitative Methods for Nanoscience · Fall 2026", "narrator": "emori", "code_word": "WIGGLE-ROOM", "due": "Wed 12/02, 11:59 a.m.", "scenes": [{"id": "s1", "title": "Where we left off", "beats": [{"id": "s1b1", "say": "Hey, everyone! Coach Emori here. On Monday, November 30th, you made it through Section 4 of the particle-in-a-box worksheet, the one with the strings. Nice work."}, {"id": "s1b2", "say": "This interactive video does two things. First, a quick replay of Monday, so it's fresh. Second, a head start on Wednesday, December 2nd, when we figure out which energies a trapped electron is allowed to have."}, {"id": "s1b3", "say": "And it all builds up to one puzzle: how thin would a box have to be for the electron inside to give off light you can actually see? Today, we set it up. In class, we crack it."}, {"id": "s1b4", "say": "Along the way, there are five quick check-ins. Give each one an honest try: think it through, then answer. A wrong answer won't cost you points. You'll get a hint and another shot, and that's where the learning happens. Answer all five, and you unlock a code word for Canvas."}, {"id": "s1b5", "say": "So grab a pencil. And if you still have Monday's string, grab that too. Let's go!"}]}, {"id": "s2", "title": "Why bother?", "beats": [{"id": "s2b1", "say": "First, the big why. Why do we solve the Schrödinger equation at all? Because it hands us two main things."}, {"id": "s2b2", "say": "Number one: the allowed energies, the energy levels. Number two: the wavefunction, psi, which tells us where the electron is likely to be."}, {"id": "s2b3", "say": "If I had to pick one, I'd pick the energies, no contest. Remember benzene? A stack of discrete levels, filled from the bottom up. Pile on bazillions of atoms, and those levels smear into bands, maybe with a band gap in between."}, {"id": "s2b4", "say": "That gap decides almost everything: metal or semiconductor, and what color of light comes out when an electron falls across it. Big gap, bluer light. Small gap, redder light."}, {"id": "s2b5", "say": "And psi? Psi itself is a probability amplitude. It can be negative, even complex. The actual probability is psi squared, which is always positive. You can't have a negative 25 percent chance of getting an A in this class."}]}, {"id": "s3", "title": "An electron in a box", "beats": [{"id": "s3b1", "say": "Now, the simplest quantum system there is: one electron, trapped in a one-dimensional box, between x equals 0 and x equals w."}, {"id": "s3b2", "say": "Think of the potential energy, V, as a penalty the electron pays for being at a certain spot. Inside the box, no penalty: V equals 0. Outside, the walls are infinitely tall, so the penalty is infinite."}, {"id": "s3b3", "say": "The electron can never afford to be outside, so psi is 0 out there. And inside, V is 0, so the V term just drops out of the Schrödinger equation."}]}, {"id": "s4", "title": "The pendulum, again!", "beats": [{"id": "s4b1", "say": "Let's clean that up. Move all the constants to the right side: the second derivative of psi equals minus 2 m E over h-bar squared, times psi."}, {"id": "s4b2", "say": "Everything in those parentheses is just one negative number. So give it a simpler name: minus k squared. Solve for the energy, and E equals h-bar squared k squared over 2 m. Hang on to that one. It's coming back."}, {"id": "s4b3", "say": "Now the equation is simply: d squared psi, d x squared, equals minus k squared psi. Have we seen this before? Oh yeah. The pendulum! d squared x, d t squared, equals minus omega squared x."}, {"id": "s4b4", "say": "Here's what it says, in words: find a function that, differentiated twice, gives you back the exact same function, times a negative constant. That's it. That's the whole equation."}, {"id": "s4b5", "say": "Watch sine. One derivative: a k pops out, and sine turns into cosine. Second derivative: another k pops out, and cosine turns into minus sine. Minus k squared, times sine of k x. Same function, times minus k squared. Legit!"}, {"id": "s4b6", "say": "Team cosine works the same way. And so does e to the i k x: i k pops out twice, and i times i is minus 1."}, {"id": "s4b7", "kind": "check", "say": "Check-in time! Which one of these is NOT a legit solution?", "check": {"id": "c1", "type": "mc", "short": "Not a legit solution of d²ψ/dx² = −k²ψ", "q": "Which one is <b>not</b> a legit solution of <span class=nw>d²ψ/d<i>x</i>² = −<i>k</i>²ψ</span>?", "options": ["<i>A</i> sin(<i>kx</i>)", "<i>A</i> cos(<i>kx</i>)", "<i>A</i> e<sup><i>ikx</i></sup>", "<i>A</i> e<sup><i>kx</i></sup>"], "answer": 3, "right": "Yes! Two derivatives of e<sup><i>kx</i></sup> give <b>+</b><i>k</i>² e<sup><i>kx</i></sup>: the same function, but times a <i>positive</i> number. The equation needs −<i>k</i>².", "wrong": ["Not this one. sin(<i>kx</i>) → <i>k</i> cos(<i>kx</i>) → −<i>k</i>² sin(<i>kx</i>): the same function times −<i>k</i>². Legit! Which one comes back with the wrong sign?", "Not this one. cos(<i>kx</i>) → −<i>k</i> sin(<i>kx</i>) → −<i>k</i>² cos(<i>kx</i>): the same function times −<i>k</i>². Legit! Which one comes back with the wrong sign?", "Not this one. Each derivative of e<sup><i>ikx</i></sup> pulls out <i>ik</i>, and (<i>ik</i>)² = −<i>k</i>². Legit! Which one has no <i>i</i> to make that minus sign?", null]}}, {"id": "s4b8", "say": "e to the k x, with no i. Differentiate it twice, and you get plus k squared, e to the k x. Right function, wrong sign. Not legit. That little i matters."}, {"id": "s4b9", "kind": "try", "try": "t1", "say": "Now play with the derivative machine. Pick a function, and watch what two derivatives do to it. Press Continue when you're done."}, {"id": "s4b10", "kind": "check", "say": "Your turn, on paper. Psi equals 5 cosine of 2 x. Take two derivatives. What number multiplies psi?", "check": {"id": "c2", "type": "num", "short": "ψ = 5 cos(2x): d²ψ/dx² = (?) × ψ", "q": "ψ = 5 cos(2<i>x</i>). Take two derivatives: <span class=nw>d²ψ/d<i>x</i>² = ( <b>?</b> ) × ψ</span>. What number goes in the parentheses?", "label": "Your answer", "placeholder": "e.g. −3", "unit": "", "min": -4.01, "max": -3.99, "rules": [{"near": 4, "msg": "Right size, wrong sign. Where does a minus sign show up when you differentiate cosine?"}, {"near": -2, "msg": "Close! But the 2 pops out once <i>per derivative</i>, and you took two derivatives."}, {"near": 2, "msg": "Close! But the 2 pops out once <i>per derivative</i> (you took two), and watch the sign."}, {"near": -20, "msg": "The 5 is part of ψ itself, so it stays inside ψ. Which number multiplies the whole 5 cos(2<i>x</i>)?"}, {"near": 20, "msg": "The 5 is part of ψ itself, so it stays inside ψ. And watch the sign."}, {"near": -10, "msg": "That's what you get after one derivative (−10 sin 2<i>x</i>). Take one more."}, {"near": 10, "msg": "That looks like one derivative. Take two, and watch the sign."}], "off": "Not quite. Differentiate 5 cos(2<i>x</i>) once, then again, and compare the result with 5 cos(2<i>x</i>).", "solution": "5 cos(2<i>x</i>) → −10 sin(2<i>x</i>) → −20 cos(2<i>x</i>) = <b>−4</b> × 5 cos(2<i>x</i>). So the number is −4: here <i>k</i> = 2, and −<i>k</i>² = −4."}}, {"id": "s4b11", "say": "Minus 4. The 5 just rides along, because it's part of psi. The 2 pops out twice, and 2 squared is 4. And the minus sign comes from cosine turning into minus cosine. So here, k is 2."}]}, {"id": "s5", "title": "Tied down at both ends", "beats": [{"id": "s5b1", "say": "So we've got three legit functions. But what actually fits inside our box? That's what your string was for."}, {"id": "s5b2", "say": "Tie a string down at both ends, like a guitar string. The ends can't move. Psi is the same way: it's 0 outside the box, and it can't jump, so psi has to be 0 right at both walls."}, {"id": "s5b3", "say": "So only certain patterns fit. One half-wave, with no nodes inside. Two half-waves, with one node in the middle. Three half-waves, two nodes. And so on."}, {"id": "s5b4", "say": "Call the number of half-waves n. Each half-wave is w over n long, and a full wave is two half-waves. So lambda equals 2 w over n: 2 w, then w, then two-thirds w, then w over 2."}, {"id": "s5b5", "say": "One classic slip: nodes are not half-waves. The number of nodes inside is always one less than n."}, {"id": "s5b6", "kind": "try", "try": "t2", "say": "Try it: add half-waves, and watch the wavelength shrink. Press Continue when you're done."}, {"id": "s5b7", "kind": "check", "say": "Check-in! The box is 6 nanometers wide, and psi has two nodes inside. What's its wavelength?", "check": {"id": "c3", "type": "num", "short": "λ for w = 6 nm, 2 nodes inside", "q": "The box is <span class=nw>w = 6 nm</span> wide, and ψ has <b>2 nodes inside</b>. What is its wavelength λ, in nm?", "label": "λ =", "placeholder": "e.g. 5", "unit": "nm", "min": 3.95, "max": 4.05, "rules": [{"near": 2, "msg": "That's one half-wave (<i>w</i>/3). A full wavelength is two half-waves."}, {"near": 3, "msg": "That's the wavelength for 4 half-waves (3 nodes). With 2 nodes inside, how many half-waves fit?"}, {"near": 6, "msg": "That's the wavelength with 1 node (2 half-waves). With 2 nodes inside, how many half-waves fit?"}, {"near": 12, "msg": "12 nm = 2<i>w</i> is the wavelength with no nodes (one half-wave). More nodes, more half-waves."}, {"near": 18, "msg": "More half-waves means a <i>shorter</i> wavelength, not a longer one. λ = 2<i>w</i>/<i>n</i>."}, {"near": 36, "msg": "More half-waves means a <i>shorter</i> wavelength, not a longer one. λ = 2<i>w</i>/<i>n</i>."}], "off": "Not quite. Count the half-waves first (nodes inside + 1), then use λ = 2<i>w</i>/<i>n</i>.", "solution": "2 nodes inside → <i>n</i> = 3 half-waves. λ = 2<i>w</i>/<i>n</i> = 2(6 nm)/3 = <b>4 nm</b>."}}, {"id": "s5b8", "say": "Two nodes means three half-waves, so lambda equals 2 w over 3. That's 12 nanometers over 3: 4 nanometers. And that's Monday, done!"}]}, {"id": "s6", "title": "From wiggles to energy", "beats": [{"id": "s6b1", "say": "Now, Wednesday. The big question: which energies is our trapped electron allowed to have?"}, {"id": "s6b2", "say": "Remember the equation I told you to hang on to? E equals h-bar squared k squared over 2 m. Bigger k, bigger energy. But what is k, physically?"}, {"id": "s6b3", "say": "Look at sine of k x. k sets how fast psi wiggles as you move along x. Cram more wiggles into the same distance, and k goes up. In fact, k equals 2 pi over lambda."}, {"id": "s6b4", "say": "So a shorter wavelength means a bigger k, which means a higher energy. A wigglier psi carries more energy. That makes sense: the second derivative is the kinetic-energy part of the Schrödinger equation, and it measures how sharply psi curves."}, {"id": "s6b5", "say": "If you remember de Broglie from physics, lambda equals h over p, it's the same story: shorter wavelength, more momentum, more kinetic energy."}, {"id": "s6b6", "say": "Now bring in your strings. Only certain wavelengths fit in the box. So only certain k's are allowed. So only certain energies are allowed. The energy is quantized!"}, {"id": "s6b7", "say": "Think about how wild that is. Nobody told the electron to have energy levels. The walls did it, just by trapping it."}, {"id": "s6b8", "say": "Here's one to chew on before Wednesday. Could the electron in the box ever have zero energy? What would psi look like? Hold that thought."}, {"id": "s6b9", "kind": "check", "say": "Check-in! Predict before you play. If we make the box narrower, what happens to the allowed energies?", "check": {"id": "c4", "type": "mc", "short": "Narrower box → allowed energies", "q": "Predict: you make the box <b>narrower</b>. What happens to the allowed energies?", "options": ["They go up", "They go down", "They stay the same", "Some go up, some go down"], "answer": 0, "right": "Good prediction! Narrower box → only shorter wavelengths fit → bigger <i>k</i> → bigger <span class=nw><i>E</i> = ħ²<i>k</i>²/2<i>m</i></span>. Now go test it.", "wrong": "Hmm. A narrower box can only fit shorter wavelengths. What does a shorter wavelength do to <i>k</i>, and then to <span class=nw><i>E</i> = ħ²<i>k</i>²/2<i>m</i></span>?"}}]}, {"id": "s7", "title": "Squeeze the box", "beats": [{"id": "s7b1", "kind": "try", "try": "t3", "say": "Let's test it. Drag the box width, and watch the energy levels. Press Continue when you're done."}, {"id": "s7b2", "say": "Narrower box, shorter wavelengths, bigger k, higher energies. And notice: the levels don't just move up. They spread apart, too."}, {"id": "s7b3", "say": "This is the heart of nanoscience. Same material, different size, different energy levels. Shrink something down to a few nanometers, and its properties change just because of its size. That's how quantum dots get their colors."}]}, {"id": "s8", "title": "How thin to glow?", "beats": [{"id": "s8b1", "say": "Now, our puzzle. Put the electron up in level 2. It drops down to level 1, and the energy it loses comes out as a photon, just like an electron falling across a band gap."}, {"id": "s8b2", "say": "The photon's energy is E 2 minus E 1, and E equals h c over lambda sets its color. A big drop gives blue, or even ultraviolet. A small drop gives red, or even infrared."}, {"id": "s8b3", "say": "So how narrow does our box have to be for that photon to be light you can see?"}, {"id": "s8b4", "kind": "check", "say": "Check-in! Before we solve it, a prediction. To make that photon bluer, should the box be narrower, or wider?", "check": {"id": "c5", "type": "mc", "short": "Bluer n = 2 → 1 photon: narrower or wider box?", "q": "Predict: to make the <span class=nw><i>n</i> = 2 → 1</span> photon <b>bluer</b>, should the box be…", "options": ["Narrower", "Wider", "It doesn't matter: the width doesn't change the color"], "answer": 0, "right": "Yes! A narrower box spreads the levels apart (remember the squeeze sim), so the drop from 2 to 1 gets bigger: more energy → shorter <i>λ</i> → bluer. So <b>how</b> narrow for light you can see? That's our puzzle for class.", "wrong": [null, "Not quite. Think back to the squeeze sim: when the box got <i>wider</i>, did the levels spread apart or crowd together? And does a smaller drop give bluer or redder light?", "Think back to the squeeze sim: changing the width moved the levels. A different gap between levels 1 and 2 means a different photon energy, so a different color."]}}, {"id": "s8b5", "say": "So exactly how narrow? Hold that thought. That's the puzzle we'll crack together in class."}]}, {"id": "s9", "title": "See you Wednesday", "beats": [{"id": "s9b1", "say": "Quick recap. One: our equation asks for a function whose second derivative is the same function, times minus k squared. Sine, cosine, and e to the i k x all qualify."}, {"id": "s9b2", "say": "Two: psi is tied down at both walls, so only whole half-waves fit. Lambda equals 2 w over n."}, {"id": "s9b3", "say": "Three: shorter wavelength, bigger k, higher energy. So trapping an electron quantizes its energy, and a smaller box means higher, more spread-out levels."}, {"id": "s9b4", "say": "On Wednesday, we'll find out which function survives the walls, which k's are allowed, and a formula for the energies. Then we'll use all of that to crack our puzzle: how thin does a box have to be to glow?"}, {"id": "s9b5", "say": "Your code word and summary are right below the video. There's also an optional box for your questions: what's still confusing, or what you'd like to learn more about. I'll read every one before class and use them to shape Wednesday. Paste it all into Canvas by 11:59 a.m. on Wednesday, December 2nd. And bring your string! See you in class."}]}]};
+const AUDIO = {};
+const DUR = {};
+</script>
+<script>
+
+/* Scene definitions for "The Particle in a Box" (NANO 2314, pre-class lesson for Wed 12/02, Fall 2026).
+   Engine copied from the NANO 1014 band-gap lesson.
+   Each scene: svg() -> SVG markup (1600x900 viewBox), html() -> positioned HTML layer,
+   init(ctx) -> {state(step, instant), enter(step), openTry(id, box), closeTry(), destroy()}.
+   Elements carry data-s (first step shown), data-h (first step hidden), data-x (steps excluded, comma list). */
+
+const H = (() => {
+  function wl2rgb(w, alpha = 1) {
+    let r = 0, g = 0, b = 0;
+    if (w >= 380 && w < 440) { r = -(w - 440) / 60; b = 1; }
+    else if (w >= 440 && w < 490) { g = (w - 440) / 50; b = 1; }
+    else if (w >= 490 && w < 510) { g = 1; b = -(w - 510) / 20; }
+    else if (w >= 510 && w < 580) { r = (w - 510) / 70; g = 1; }
+    else if (w >= 580 && w < 645) { r = 1; g = -(w - 645) / 65; }
+    else if (w >= 645 && w <= 780) { r = 1; }
+    let f = 1;
+    if (w < 380 || w > 780) f = 0; else if (w < 420) f = .3 + .7 * (w - 380) / 40; else if (w > 700) f = .3 + .7 * (780 - w) / 80;
+    const c = x => Math.round(255 * Math.pow(x * f, .8));
+    return alpha === 1 ? `rgb(${c(r)},${c(g)},${c(b)})` : `rgba(${c(r)},${c(g)},${c(b)},${alpha})`;
+  }
+  const specStops = (a = 380, z = 750) => { let s = ""; for (let w = a; w <= z; w += 10) s += `<stop offset="${((w - a) / (z - a)).toFixed(3)}" stop-color="${wl2rgb(w)}"/>`; return s; };
+  const defs = () => `<defs>
+    <filter id="blur30" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="30"/></filter>
+    <filter id="blur12" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>
+    <linearGradient id="spec" x1="0" x2="1">${specStops()}</linearGradient>
+    <pattern id="hatch" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="16" height="16" fill="#18264a"/><line x1="0" y1="0" x2="0" y2="16" stroke="#82a8ff" stroke-width="3.5"/></pattern>
+    <pattern id="hatchR" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="18" height="18" fill="#2a1424"/><line x1="0" y1="0" x2="0" y2="18" stroke="#ff6b5e" stroke-opacity=".55" stroke-width="3"/></pattern>
+    <radialGradient id="atom" cx=".38" cy=".34" r=".75"><stop offset="0" stop-color="#e6ecff"/><stop offset=".5" stop-color="#8f9bb8"/><stop offset="1" stop-color="#3a4566"/></radialGradient>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#eef2fb"/></marker>
+    <marker id="arrY" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffd45c"/></marker>
+    <marker id="arrB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#82a8ff"/></marker>
+    <marker id="arrP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c6a6ff"/></marker>
+  </defs>`;
+  function wavePath(x1, y1, x2, y2, wl = 36, amp = 13) {
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+    let d = ""; const n = Math.max(12, Math.round(L / 3));
+    for (let i = 0; i <= n; i++) {
+      const s = i / n * L, env = Math.pow(Math.sin(Math.PI * s / L), .6), o = amp * env * Math.sin(2 * Math.PI * s / wl);
+      d += (i ? "L" : "M") + (x1 + ux * s + nx * o).toFixed(1) + "," + (y1 + uy * s + ny * o).toFixed(1);
+    }
+    return d;
+  }
+  function photon(x1, y1, x2, y2, color, o = {}) {
+    const { wl = 36, amp = 13, w = 5, dash = false, cls = "", attrs = "" } = o;
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+    const hx = x2 + ux * 18, hy = y2 + uy * 18, bx = x2 - uy * 11, by = y2 + ux * 11, cx = x2 + uy * 11, cy = y2 - ux * 11;
+    return `<g class="${cls}" ${attrs}><path d="${wavePath(x1, y1, x2, y2, wl, amp)}" pathLength="1" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" ${dash ? 'stroke-dasharray=".025 .02"' : ""}/>` +
+      `<path d="M${hx.toFixed(1)},${hy.toFixed(1)} L${bx.toFixed(1)},${by.toFixed(1)} L${cx.toFixed(1)},${cy.toFixed(1)} Z" fill="${color}"/></g>`;
+  }
+  // psi_n in a box from x0 to x1, baseline y0 (sq: |psi|^2, flip: negative sign)
+  function psi(n, x0, x1, y0, amp, o = {}) {
+    const { sq = false, N = 140, sign = 1 } = o;
+    let d = "";
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, s = Math.sin(n * Math.PI * t), v = sq ? s * s : sign * s;
+      d += (i ? "L" : "M") + (x0 + (x1 - x0) * t).toFixed(1) + "," + (y0 - amp * v).toFixed(1);
+    }
+    return d;
+  }
+  // a generic function plot over [x0, x1] px with f(t), t in [0,1]
+  function curve(f, x0, x1, y0, amp, N = 160) {
+    let d = "";
+    for (let i = 0; i <= N; i++) { const t = i / N; d += (i ? "L" : "M") + (x0 + (x1 - x0) * t).toFixed(1) + "," + (y0 - amp * f(t)).toFixed(1); }
+    return d;
+  }
+  // infinite-well walls: two tall slabs + floor
+  function walls(x0, x1, yTop, yBot, ww = 26, fill = "#2b3554") {
+    return `<rect x="${x0 - ww}" y="${yTop}" width="${ww}" height="${yBot - yTop}" fill="${fill}" stroke="#8f9bb8" stroke-width="2.5"/>` +
+      `<rect x="${x1}" y="${yTop}" width="${ww}" height="${yBot - yTop}" fill="${fill}" stroke="#8f9bb8" stroke-width="2.5"/>` +
+      `<line x1="${x0}" y1="${yBot}" x2="${x1}" y2="${yBot}" stroke="#8f9bb8" stroke-width="2.5" stroke-dasharray="7 7"/>`;
+  }
+  const pin = (x, y, r = 9) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#eef2fb"/>`;
+  const node = (x, y, r = 10) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ff6b5e" stroke="#ffd1cc" stroke-width="2"/>`;
+  // interior nodes of psi_n
+  const nodes = (n, x0, x1, y0, r) => Array.from({ length: n - 1 }, (_, k) => node(x0 + (x1 - x0) * (k + 1) / n, y0, r)).join("");
+  // a string tied down at both ends, vibrating
+  function string(n, x0, x1, y0, amp, o = {}) {
+    const { color = "#82a8ff", w = 6, vib = true, showNodes = true, r = 10, dur = 1.6 } = o;
+    return `<g class="${vib ? "vib" : ""}" style="transform-origin:0 ${y0}px;transform-box:view-box;animation-duration:${dur}s">` +
+      `<path d="${psi(n, x0, x1, y0, amp)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/></g>` +
+      `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="#8f9bb8" stroke-width="2" stroke-dasharray="6 8" opacity=".6"/>` +
+      (showNodes ? nodes(n, x0, x1, y0, r) : "") + pin(x0, y0) + pin(x1, y0);
+  }
+  const sci = (m, e, u = "") => `<span class="nw">${m} × 10<sup>${String(e).replace("-", "−")}</sup>${u ? " " + u : ""}</span>`;
+  const fr = (n, d, cls = "") => `<span class="fr${cls ? " " + cls : ""}"><span>${n}</span><span>${d}</span></span>`;
+  const fu = (n, d) => fr(n, d, "u");
+  const coach = (x, y, w, extra = "") => `<use href="#coach" x="${x}" y="${y}" width="${w}" height="${(w * 150 / 140).toFixed(1)}" ${extra}/>`;
+  const el = (cx, cy, r = 15, extra = "") => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#82e1ff" stroke="#eaffff" stroke-width="3" ${extra}/>`;
+  const axis = (x, y1, y2, label = "E, energy") => `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="#eef2fb" stroke-width="4" marker-end="url(#arr)"/><text x="${x - 22}" y="${(y1 + y2) / 2}" transform="rotate(-90 ${x - 22} ${(y1 + y2) / 2})" text-anchor="middle" class="lbl" style="font-size:31px">${label}</text>`;
+  const T = (x, y, t, cls = "lbl", extra = "") => `<text x="${x}" y="${y}" class="${cls}" ${extra}>${t}</text>`;
+  const colorName = w => w < 380 ? "ultraviolet (invisible)" : w < 450 ? "violet" : w < 495 ? "blue" : w < 570 ? "green" : w < 590 ? "yellow" : w < 620 ? "orange" : w <= 750 ? "red" : "infrared (invisible)";
+  // math snippets (HTML)
+  const SE = `−${fr("ħ²", "2<i>m</i>")}${fr("d²ψ", "d<i>x</i>²")} + <i>V</i>(<i>x</i>)ψ = <i>E</i>ψ`;
+  const SE0 = `−${fr("ħ²", "2<i>m</i>")}${fr("d²ψ", "d<i>x</i>²")} = <i>E</i>ψ`;
+  const D2 = `${fr("d²ψ", "d<i>x</i>²")}`;
+  return { wl2rgb, specStops, defs, wavePath, photon, psi, curve, walls, pin, node, nodes, string, sci, fr, fu, coach, el, axis, T, colorName, SE, SE0, D2 };
+})();
+
+/* electron in an infinite well (free-electron mass): E_n = n^2 h^2 / (8 m w^2) */
+const PHYS = {
+  E1: w => 0.376027 / (w * w),                     // eV, w in nm
+  lam21: w => 1239.84 / (3 * 0.376027 / (w * w)),  // nm, photon from n = 2 -> 1
+};
+
+const SCENES = {};
+
+/* ---------------- 1. Where we left off ---------------- */
+SCENES.s1 = {
+  svg: () => `${H.defs()}
+    <g data-s="2"><circle cx="1220" cy="470" r="250" fill="#5dff9a" opacity=".28" filter="url(#blur30)"/><circle cx="1220" cy="470" r="150" fill="#b8ffd0" opacity=".25" filter="url(#blur30)"/></g>
+    <g data-s="0">
+      ${H.walls(1000, 1440, 240, 700)}
+      <path d="${H.psi(1, 1000, 1440, 700, 190)}" fill="none" stroke="#82a8ff" stroke-width="5" opacity=".45"/>
+      <g class="bounce">${H.coach(1030, 535, 150)}</g>
+      ${H.T(1000, 742, "0", "lbl", 'text-anchor="middle"')}${H.T(1440, 742, "w", "lbl", 'text-anchor="middle" font-style="italic"')}
+    </g>`,
+  html: () => `
+    <div class="hl" data-s="0" style="left:5%;top:19%;width:52%">
+      <div class="big" style="font-size:6.4cqw">The Particle<br>in a <span style="color:#ff6b5e">Box</span></div>
+    </div>
+    <div class="hl" data-s="1" style="left:5%;top:47%;width:52%;display:grid;gap:.8cqw;font-size:2cqw">
+      <div class="card" style="display:flex;align-items:center"><span class="step-n">1</span><span>Replay <span class="nw">Mon 11/30</span> <span class="dimc nw">(worksheet §1–4)</span></span></div>
+      <div class="card" style="display:flex;align-items:center"><span class="step-n" style="background:var(--st-purple)">2</span><span><span class="nw">Head start for Wed 12/02:</span> <span class="nw">which energies are allowed?</span></span></div>
+    </div>
+    <div class="hl hand" data-s="2" style="left:59%;top:11%;width:38%;font-size:3cqw;text-align:center;line-height:1.05">How thin does the box have to be to glow?</div>
+    <div class="hl" data-s="3" style="left:5%;top:78.5%;width:54%;font-size:1.95cqw;line-height:1.5"><span class="hic">5 check-ins</span> <span style="letter-spacing:.25em;color:var(--st-hi)">●●●●●</span> → code word 🔒<br>→ Canvas by <span class="nw">Wed 12/02, 11:59 a.m.</span></div>
+    <div class="hl hand" data-s="4" style="left:62%;top:84%;width:34%;font-size:2.6cqw;text-align:center">grab a pencil ✏️ + your string 🧵</div>`
+};
+
+/* ---------------- 2. Why bother? ---------------- */
+SCENES.s2 = {
+  svg: () => {
+    const lvl = (x, y, w = 90) => `<line x1="${x}" y1="${y}" x2="${x + w}" y2="${y}" stroke="#eef2fb" stroke-width="5" stroke-linecap="round"/>`;
+    const e2 = (x, y) => H.el(x, y - 16, 10) + H.el(x + 30, y - 16, 10);
+    const mini = (x, cbTop, cbBot, col, label) => `
+      <rect x="${x}" y="${cbTop}" width="140" height="${cbBot - cbTop}" fill="#10172b" stroke="#eef2fb" stroke-width="3"/>
+      <rect x="${x}" y="750" width="140" height="60" fill="url(#hatch)" stroke="#82a8ff" stroke-width="3"/>
+      <path d="M${x + 40},${cbBot + 8} L${x + 40},${742}" stroke="#8f9bb8" stroke-width="3" stroke-dasharray="7 7" marker-end="url(#arr)"/>
+      ${H.photon(x + 55, (cbBot + 750) / 2, x + 175, (cbBot + 750) / 2 - 40, col, { wl: col === "#5b8cff" ? 22 : 46, amp: 12, w: 5 })}
+      ${H.T(x + 70, 858, label, "lbl", 'text-anchor="middle" style="font-size:28px;fill:#eef2fb"')}`;
+    return `${H.defs()}
+    <g data-s="2" data-h="4">
+      ${H.T(140, 560, "molecule (benzene)", "lbl", 'style="font-size:28px"')}
+      ${lvl(185, 840)}${lvl(140, 770)}${lvl(250, 770)}${lvl(140, 680)}${lvl(250, 680)}${lvl(185, 610)}
+      ${e2(215, 840)}${e2(170, 770)}${e2(280, 770)}
+      <path d="M420,730 L600,730" stroke="#ffd45c" stroke-width="4" marker-end="url(#arrY)"/>
+      ${H.T(510, 700, "bazillions", "hand", 'text-anchor="middle" style="font-size:32px"')}${H.T(510, 770, "of atoms", "hand", 'text-anchor="middle" style="font-size:32px"')}
+      ${H.T(640, 560, "solid", "lbl", 'style="font-size:28px"')}
+      <rect x="640" y="590" width="300" height="90" fill="#10172b" stroke="#eef2fb" stroke-width="3"/>
+      <rect x="640" y="760" width="300" height="90" fill="url(#hatch)" stroke="#82a8ff" stroke-width="3"/>
+      ${H.T(790, 642, "band", "lbl", 'text-anchor="middle" style="font-size:28px"')}${H.T(790, 812, "band (filled)", "lbl", 'text-anchor="middle" style="font-size:28px;fill:#eef2fb"')}
+      <path d="M975,686 L975,754" stroke="#ffd45c" stroke-width="4" marker-start="url(#arrY)" marker-end="url(#arrY)"/>
+      ${H.T(992, 732, "band gap", "hand", 'style="font-size:32px"')}
+    </g>
+    <g data-s="3" data-h="4">
+      ${mini(1090, 470, 540, "#5b8cff", "big gap → bluer")}
+      ${mini(1320, 620, 680, "#ff4a3d", "small gap → redder")}
+    </g>
+    <g data-s="4">
+      <line x1="140" y1="660" x2="740" y2="660" stroke="#8f9bb8" stroke-width="2"/>
+      <path d="${H.psi(2, 160, 720, 660, 150)}" fill="none" stroke="#82a8ff" stroke-width="6"/>
+      ${H.T(170, 560, "+", "disp", 'style="font-size:40px;fill:#82a8ff"')}${H.T(600, 790, "−", "disp", 'style="font-size:48px;fill:#82a8ff"')}
+      ${H.T(440, 875, "ψ: probability amplitude (can be negative)", "lbl", 'text-anchor="middle" style="font-size:28px;fill:#eef2fb"')}
+      <line x1="880" y1="800" x2="1480" y2="800" stroke="#8f9bb8" stroke-width="2"/>
+      <path d="${H.psi(2, 900, 1460, 800, 290, { sq: true })}" fill="#c6a6ff" fill-opacity=".18" stroke="#c6a6ff" stroke-width="6"/>
+      ${H.T(1180, 875, "|ψ|²: probability (always positive)", "lbl", 'text-anchor="middle" style="font-size:28px;fill:#eef2fb"')}
+    </g>`;
+  },
+  html: () => `
+    <div class="hl" data-s="0" style="left:40%;top:4%;width:56%;text-align:center"><div class="card eq" style="font-size:2.4cqw">${H.SE}</div></div>
+    <div class="hl" id="c2a" data-s="1" style="left:5%;top:25%;width:43%"><div class="card" style="font-size:2.1cqw;display:flex;align-items:center"><span class="step-n">1</span><span><b>Energies <i>E</i></b>: the allowed energy levels</span></div></div>
+    <div class="hl" id="c2b" data-s="1" style="left:52%;top:25%;width:43%"><div class="card" style="font-size:2.1cqw;display:flex;align-items:center"><span class="step-n" style="background:var(--st-purple)">2</span><span><b>Wavefunction ψ</b>: where the electron is likely to be</span></div></div>
+    <div class="hl hand" data-s="2" data-h="4" style="left:5%;top:45%;width:43%;font-size:2.4cqw;text-align:center">my pick, no contest!</div>
+    <div class="hl hand" data-s="4" style="left:52%;top:45%;width:44%;font-size:2.4cqw;text-align:center">no −25% chance of an A!</div>`,
+  init({ hl }) {
+    const a = hl.querySelector("#c2a"), b = hl.querySelector("#c2b");
+    return { state(step) { a.classList.toggle("dim", step >= 4); b.classList.toggle("dim", step === 2 || step === 3); } };
+  }
+};
+
+/* ---------------- 3. An electron in a box ---------------- */
+SCENES.s3 = {
+  svg: () => `${H.defs()}
+    <g data-s="1">
+      <rect x="250" y="220" width="270" height="540" fill="url(#hatchR)"/>
+      <rect x="1080" y="220" width="270" height="540" fill="url(#hatchR)"/>
+      ${H.T(385, 335, "V = ∞", "disp", 'text-anchor="middle" style="font-size:48px;fill:#ff8a80"')}${H.T(1215, 335, "V = ∞", "disp", 'text-anchor="middle" style="font-size:48px;fill:#ff8a80"')}
+      ${H.T(385, 378, "penalty: infinite", "lbl", 'text-anchor="middle" style="font-size:28px"')}${H.T(1215, 378, "penalty: infinite", "lbl", 'text-anchor="middle" style="font-size:28px"')}
+      <line x1="520" y1="756" x2="1080" y2="756" stroke="#82a8ff" stroke-width="8"/>
+      ${H.T(800, 735, "V = 0 (no penalty)", "disp", 'text-anchor="middle" style="font-size:36px;fill:#82a8ff"')}
+      <line x1="200" y1="780" x2="200" y2="200" stroke="#eef2fb" stroke-width="3" marker-end="url(#arr)"/>${H.T(212, 210, "V(x)", "lbl", 'style="font-style:italic"')}
+    </g>
+    <g data-s="0">
+      <line x1="180" y1="760" x2="1460" y2="760" stroke="#eef2fb" stroke-width="3" marker-end="url(#arr)"/>${H.T(1470, 770, "x", "lbl", 'style="font-style:italic"')}
+      <line x1="520" y1="210" x2="520" y2="760" stroke="#eef2fb" stroke-width="6"/>
+      <line x1="1080" y1="210" x2="1080" y2="760" stroke="#eef2fb" stroke-width="6"/>
+      ${H.T(520, 805, "0", "lbl", 'text-anchor="middle"')}${H.T(1080, 805, "w", "lbl", 'text-anchor="middle" font-style="italic"')}
+      <g class="bounce bounce-s">${H.coach(560, 470, 140)}</g>
+    </g>
+    <g data-s="2">
+      ${H.T(385, 520, "ψ = 0", "hand", 'text-anchor="middle" style="font-size:54px"')}${H.T(1215, 520, "ψ = 0", "hand", 'text-anchor="middle" style="font-size:54px"')}
+      ${H.T(385, 568, "never out here", "lbl", 'text-anchor="middle" style="font-size:28px;fill:#ffd45c"')}${H.T(1215, 568, "never out here", "lbl", 'text-anchor="middle" style="font-size:28px;fill:#ffd45c"')}
+    </g>`,
+  html: () => `
+    <div class="hl" data-s="2" style="left:40%;top:3%;width:57%">
+      <div class="card eq" style="font-size:2.2cqw;line-height:1.5;display:grid;grid-template-columns:auto 1fr;gap:.2cqw 1cqw;align-items:center">
+        <span class="dimc" style="font-family:var(--font-body);font-size:.7em">Inside:</span>
+        <span class="nw">−${H.fr("ħ²", "2<i>m</i>")}${H.D2} + <span style="opacity:.45"><i>V</i>(<i>x</i>)ψ</span> = <i>E</i>ψ <span class="hand" style="font-size:.95em">← <i>V</i> = 0</span></span>
+        <span class="hic">→</span>
+        <span class="nw">${H.SE0}</span></div>
+    </div>`
+};
+
+/* ---------------- 4. The pendulum, again! ---------------- */
+SCENES.s4 = {
+  svg: () => `${H.defs()}
+    <g data-s="2" data-h="4">
+      <line x1="1250" y1="390" x2="1450" y2="390" stroke="#8f9bb8" stroke-width="5"/>
+      <g class="swing" style="transform-origin:1350px 390px;transform-box:view-box"><line x1="1350" y1="390" x2="1350" y2="570" stroke="#eef2fb" stroke-width="4"/><circle cx="1350" cy="590" r="26" fill="#c6a6ff"/></g>
+    </g>
+    <g data-s="4" data-h="6">
+      <line x1="140" y1="720" x2="1460" y2="720" stroke="#8f9bb8" stroke-width="2"/>
+      <path d="${H.curve(t => Math.sin(4 * Math.PI * t), 160, 1440, 720, 110)}" fill="none" stroke="#82a8ff" stroke-width="6"/>
+      <path d="${H.curve(t => -Math.sin(4 * Math.PI * t), 160, 1440, 720, 110)}" fill="none" stroke="#c6a6ff" stroke-width="5" stroke-dasharray="14 10"/>
+      ${H.T(160, 870, "ψ = sin(kx)", "lbl", 'style="font-size:30px;fill:#82a8ff"')}${H.T(470, 870, "ψ″ ÷ k²: the same curve, flipped upside down", "lbl", 'style="font-size:30px;fill:#c6a6ff"')}
+    </g>
+    <g data-s="7" data-h="8">
+      <line x1="140" y1="800" x2="1460" y2="800" stroke="#8f9bb8" stroke-width="2"/>
+      <path d="${H.curve(t => Math.exp(3 * t) / Math.exp(3), 160, 1440, 800, 300)}" fill="none" stroke="#82a8ff" stroke-width="14" stroke-opacity=".75"/>
+      <path d="${H.curve(t => Math.exp(3 * t) / Math.exp(3), 160, 1440, 800, 300)}" fill="none" stroke="#c6a6ff" stroke-width="5" stroke-dasharray="14 10"/>
+      ${H.T(160, 870, 'ψ = e<tspan baseline-shift="super" font-size="22">kx</tspan>', "lbl", 'style="font-size:30px;fill:#82a8ff"')}${H.T(420, 870, "ψ″ ÷ k² lands right on top of ψ: NOT flipped", "lbl", 'style="font-size:30px;fill:#c6a6ff"')}
+    </g>
+    <g id="t1g" data-s="8" data-h="9"></g>`,
+  html: () => {
+    const box = (t, c = "") => `<div class="card eq nw" style="text-align:center;${c}">${t}</div>`;
+    const arr = `<div class="hic" style="text-align:center;font-size:.8em">→<div style="font-size:.55em" class="dimc">d/d<i>x</i></div></div>`;
+    const chain = (a, b, c, verdict, vc) => `<div style="display:grid;grid-template-columns:auto auto auto auto auto auto;gap:.8cqw;align-items:center">${box(a)}${arr}${box(b)}${arr}${box(c)}<div class="hand" style="font-size:1.25em;color:${vc}">${verdict}</div></div>`;
+    return `
+    <div class="hl eq" data-s="0" data-h="4" style="left:4%;top:16%;width:60%;font-size:2.4cqw;line-height:1.9">
+      <div>${H.SE0}</div>
+      <div>${H.D2} = ( <span id="par4" style="display:inline-block;vertical-align:middle;padding-bottom:.1em;border-bottom:.08em solid transparent">−${H.fr("2<i>mE</i>", "ħ²")}</span> ) ψ <span class="dimc" style="font-family:var(--font-body);font-size:.62em">× (−2<i>m</i>/ħ²) on both sides</span></div>
+    </div>
+    <div class="hl hand" data-s="1" data-h="4" style="left:14%;top:42%;width:40%;font-size:2.3cqw">↑ one negative number: call it −<i>k</i>²</div>
+    <div class="hl" data-s="1" data-h="4" style="left:4%;top:52%;width:60%;font-size:2.3cqw">
+      <span class="eq"><i>k</i>² = ${H.fr("2<i>mE</i>", "ħ²")}</span> <span class="hic" style="margin:0 1cqw">→</span>
+      <span class="card eq" style="display:inline-block;border-color:var(--st-hi);padding:.6cqw 1.2cqw"><i>E</i> = ${H.fr("ħ²<i>k</i>²", "2<i>m</i>")}</span> <span class="hand" style="font-size:1.1em">★ keep this!</span>
+    </div>
+    <div class="hl" data-s="2" data-h="4" style="left:4%;top:71%;width:58%"><div class="card eq" style="font-size:3cqw;display:inline-block;border-color:var(--st-blue)">${H.D2} = −<i>k</i>²ψ</div></div>
+    <div class="hl" data-s="2" data-h="4" style="left:66%;top:15%;width:30%;text-align:center"><div class="card eq" style="font-size:2.2cqw"><span style="font-family:var(--font-body);font-size:.7em" class="purc">the pendulum:</span><br>${H.fr("d²<i>x</i>", "d<i>t</i>²")} = −<i>ω</i>²<i>x</i></div></div>
+    <div class="hl hand" data-s="3" data-h="4" style="left:61%;top:74%;width:37%;font-size:2.35cqw;text-align:center;line-height:1.1">2nd derivative of the thing = <span class="nw">−(constant)²</span> × the thing itself</div>
+
+    <div class="hl" data-s="4" data-h="6" style="left:4%;top:15%;width:92%;font-size:2.2cqw">${chain("ψ = sin(<i>kx</i>)", "<i>k</i> cos(<i>kx</i>)", "−<i>k</i>² sin(<i>kx</i>)", "= −<i>k</i>² ψ ✓ legit!", "#6ad69a")}</div>
+    <div class="hl" data-s="5" data-h="6" style="left:4%;top:30%;width:92%;font-size:2.2cqw">${chain("ψ = cos(<i>kx</i>)", "−<i>k</i> sin(<i>kx</i>)", "−<i>k</i>² cos(<i>kx</i>)", "✓ team cosine", "#6ad69a")}</div>
+    <div class="hl" data-s="5" data-h="6" style="left:4%;top:45%;width:92%;font-size:2.2cqw">${chain("ψ = e<sup><i>ikx</i></sup>", "<i>ik</i> e<sup><i>ikx</i></sup>", "(<i>ik</i>)² e<sup><i>ikx</i></sup> = −<i>k</i>² e<sup><i>ikx</i></sup>", "✓ (<i>i</i>·<i>i</i> = −1)", "#6ad69a")}</div>
+
+    <div class="hl" data-s="6" data-h="7" style="left:8%;top:22%;width:84%;text-align:center">
+      <div class="hand" style="font-size:4cqw">Which one is NOT legit?</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1.4cqw;margin-top:2.5cqw;font-size:3cqw" class="eq">
+        <div class="card"><i>A</i> sin(<i>kx</i>)</div><div class="card"><i>A</i> cos(<i>kx</i>)</div><div class="card"><i>A</i> e<sup><i>ikx</i></sup></div><div class="card"><i>A</i> e<sup><i>kx</i></sup></div>
+      </div>
+      <div class="dimc" style="font-size:1.9cqw;margin-top:2cqw">Answer below the video ↓</div>
+    </div>
+    <div class="hl" data-s="7" data-h="8" style="left:4%;top:15%;width:92%;font-size:2.2cqw">${chain("ψ = e<sup><i>kx</i></sup>", "<i>k</i> e<sup><i>kx</i></sup>", "<b>+</b><i>k</i>² e<sup><i>kx</i></sup>", "✗ wrong sign!", "#ff8a80")}</div>
+    <div class="hl hand" data-s="7" data-h="8" style="left:6%;top:32%;width:70%;font-size:2.6cqw">right function, wrong sign: that little <i>i</i> matters</div>
+
+    <div class="hl" id="t1txt" data-s="8" data-h="9" style="left:4%;top:13%;width:92%;font-size:2.1cqw"></div>
+
+    <div class="hl" data-s="9" data-h="10" style="left:10%;top:22%;width:80%;text-align:center">
+      <div class="card eq" style="font-size:4cqw;display:inline-block;padding:1.6cqw 3cqw">ψ = 5 cos(2<i>x</i>)</div>
+      <div class="eq" style="font-size:3.4cqw;margin-top:2.4cqw">${H.D2} = ( <span class="hic">?</span> ) × ψ</div>
+      <div class="hand" style="font-size:3cqw;margin-top:2cqw">pencil time ✏️</div>
+    </div>
+    <div class="hl" data-s="10" style="left:4%;top:20%;width:92%;font-size:2.3cqw">${chain("5 cos(2<i>x</i>)", "−10 sin(2<i>x</i>)", "−20 cos(2<i>x</i>)", "", "")}</div>
+    <div class="hl" data-s="10" style="left:4%;top:42%;width:92%;text-align:center">
+      <div class="eq" style="font-size:3.2cqw">−20 cos(2<i>x</i>) = <span class="card" style="display:inline-block;padding:.3cqw 1.2cqw;border-color:var(--st-hi)"><b class="hic">−4</b></span> × 5 cos(2<i>x</i>)</div>
+      <div class="hand" style="font-size:2.6cqw;margin-top:2cqw">the 5 rides along · the 2 pops out twice · so <i>k</i> = 2</div>
+    </div>`;
+  },
+  init({ svg, hl }) {
+    const g = svg.querySelector("#t1g"), txt = hl.querySelector("#t1txt"), par = hl.querySelector("#par4");
+    const F = {
+      sin:  { lab: "sin(<i>kx</i>)", f: (x, k) => Math.sin(k * x), d2: (x, k) => -Math.sin(k * x), chain: ["sin(<i>kx</i>)", "<i>k</i> cos(<i>kx</i>)", "−<i>k</i>² sin(<i>kx</i>)"], ok: 1 },
+      cos:  { lab: "cos(<i>kx</i>)", f: (x, k) => Math.cos(k * x), d2: (x, k) => -Math.cos(k * x), chain: ["cos(<i>kx</i>)", "−<i>k</i> sin(<i>kx</i>)", "−<i>k</i>² cos(<i>kx</i>)"], ok: 1 },
+      eik:  { lab: "e<sup><i>ikx</i></sup>", f: (x, k) => Math.cos(k * x), d2: (x, k) => -Math.cos(k * x), chain: ["e<sup><i>ikx</i></sup>", "<i>ik</i> e<sup><i>ikx</i></sup>", "−<i>k</i>² e<sup><i>ikx</i></sup>"], ok: 1, note: "real part shown" },
+      ek:   { lab: "e<sup><i>kx</i></sup>", f: (x, k) => Math.exp(k * x), d2: (x, k) => Math.exp(k * x), chain: ["e<sup><i>kx</i></sup>", "<i>k</i> e<sup><i>kx</i></sup>", "+<i>k</i>² e<sup><i>kx</i></sup>"], ok: -1 },
+      x2:   { lab: "<i>x</i>²", f: (x) => x * x, d2: (x, k) => 2 / (k * k), chain: ["<i>x</i>²", "2<i>x</i>", "2"], ok: 0 }
+    };
+    let cur = "sin", k = 1;
+    const draw = () => {
+      const fn = F[cur], X = 2 * Math.PI * 2, N = 220, x0 = 160, x1 = 1440, y0 = 600, A = 190;
+      const xs = Array.from({ length: N + 1 }, (_, i) => i / N * X);
+      const fv = xs.map(x => fn.f(x, k)), dv = xs.map(x => fn.d2(x, k));
+      const m = Math.max(1e-9, ...fv.map(Math.abs), ...dv.map(Math.abs));
+      const path = vals => vals.map((v, i) => (i ? "L" : "M") + (x0 + (x1 - x0) * i / N).toFixed(1) + "," + (y0 - A * v / m).toFixed(1)).join("");
+      g.innerHTML = `<rect x="110" y="330" width="1380" height="540" rx="16" fill="#10172b" stroke="#2a3555"/>
+        <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="#8f9bb8" stroke-width="2"/>
+        <path d="${path(fv)}" fill="none" stroke="#82a8ff" stroke-width="6"/>
+        <path d="${path(dv)}" fill="none" stroke="#c6a6ff" stroke-width="5" stroke-dasharray="14 10"/>
+        ${H.T(150, 850, "— ψ", "lbl", 'style="font-size:30px;fill:#82a8ff"')}${H.T(260, 850, "- - ψ″ ÷ k²", "lbl", 'style="font-size:30px;fill:#c6a6ff"')}
+        ${fn.note ? H.T(1450, 850, fn.note, "lbl", 'text-anchor="end" style="font-size:28px"') : ""}
+        ${H.T(1450, 372, `k = ${k.toFixed(1)}`, "lbl", 'text-anchor="end" style="font-size:31px;fill:#eef2fb"')}`;
+      const verdict = fn.ok === 1 ? `<span style="color:#6ad69a">= −<i>k</i>² × ψ ✓ legit: ψ″ is ψ flipped</span>` : fn.ok === -1 ? `<span style="color:#ff8a80">= +<i>k</i>² × ψ ✗ wrong sign: not flipped</span>` : `<span style="color:#ff8a80">✗ not a copy of ψ at all</span>`;
+      txt.innerHTML = `<div class="eq" style="display:flex;flex-wrap:wrap;gap:.6cqw 1.2cqw;align-items:center"><span class="card nw">ψ = ${fn.chain[0]}</span><span class="hic">→</span><span class="card nw">ψ′ = ${fn.chain[1]}</span><span class="hic">→</span><span class="card nw">ψ″ = ${fn.chain[2]}</span></div><div class="hand" style="font-size:1.25em;margin-top:.8cqw">${verdict}</div>`;
+    };
+    draw();
+    return {
+      state(step) { if (par) par.style.borderBottomColor = step === 1 ? "#ffd45c" : "transparent"; },
+      openTry(id, box) {
+        box.innerHTML = `<div class="ctl"><label>Function ψ</label><div class="seg-btns" id="fbtns">${Object.entries(F).map(([key, v]) => `<button type="button" data-f="${key}" aria-pressed="${key === cur}">${v.lab}</button>`).join("")}</div><span></span></div>
+          <div class="ctl"><label for="kk">k</label><input type="range" id="kk" min="0.5" max="3" step="0.1" value="${k}"><output id="kout">${k.toFixed(1)}</output></div>
+          <div class="note">Legit means the purple dashed curve (ψ″ ÷ k²) is the blue curve flipped upside down, for every k.</div>`;
+        box.querySelectorAll("#fbtns button").forEach(b => b.addEventListener("click", () => { cur = b.dataset.f; box.querySelectorAll("#fbtns button").forEach(x => x.setAttribute("aria-pressed", x === b)); draw(); }));
+        const r = box.querySelector("#kk"), o = box.querySelector("#kout");
+        r.addEventListener("input", () => { k = +r.value; o.textContent = k.toFixed(1); draw(); });
+      },
+      closeTry() {}
+    };
+  }
+};
+
+/* ---------------- 5. Tied down at both ends ---------------- */
+SCENES.s5 = {
+  svg: () => {
+    const small = (n, y0) => `${H.walls(880, 1280, y0 - 85, y0 + 85, 18)}${H.string(n, 880, 1280, y0, 66, { w: 5, r: 9, dur: 1.2 + n * .25 })}`;
+    return `${H.defs()}
+    <g data-s="1" data-h="5">
+      ${H.walls(170, 770, 230, 610)}
+      ${H.string(1, 170, 770, 440, 150, { dur: 1.8 })}
+      ${H.T(170, 660, "ψ(0) = 0", "hand", 'text-anchor="middle" style="font-size:36px"')}${H.T(770, 660, "ψ(w) = 0", "hand", 'text-anchor="middle" style="font-size:36px"')}
+    </g>
+    <g data-s="2" data-h="5">
+      ${small(1, 250)}${small(2, 470)}${small(3, 690)}
+    </g>
+    <g data-s="3" data-h="5">
+      ${H.T(1310, 236, "n = 1", "disp", 'style="font-size:34px"')}${H.T(1310, 280, "λ = 2w", "lbl", 'style="font-size:31px;fill:#eef2fb"')}
+      ${H.T(1310, 456, "n = 2", "disp", 'style="font-size:34px"')}${H.T(1310, 500, "λ = w", "lbl", 'style="font-size:31px;fill:#eef2fb"')}
+      ${H.T(1310, 676, "n = 3", "disp", 'style="font-size:34px"')}${H.T(1310, 720, "λ = 2w/3", "lbl", 'style="font-size:31px;fill:#eef2fb"')}
+    </g>
+    <g data-s="4" data-h="5">
+      ${H.T(1310, 320, "0 nodes", "lbl", 'style="font-size:30px;fill:#ff8a80"')}${H.T(1310, 540, "1 node", "lbl", 'style="font-size:30px;fill:#ff8a80"')}${H.T(1310, 760, "2 nodes", "lbl", 'style="font-size:30px;fill:#ff8a80"')}
+    </g>
+    <g id="t2g" data-s="5" data-h="6"></g>
+    <g data-s="6">
+      ${H.walls(250, 1350, 250, 690)}
+      ${H.string(3, 250, 1350, 470, 170, { dur: 2 })}
+      <path d="M250,740 L1350,740" stroke="#eef2fb" stroke-width="3" marker-start="url(#arr)" marker-end="url(#arr)"/>
+      ${H.T(800, 785, "w = 6 nm", "disp", 'text-anchor="middle" style="font-size:40px"')}
+    </g>
+    <g data-s="6" data-h="7">${H.T(800, 225, "2 nodes inside", "lbl", 'text-anchor="middle" style="font-size:30px;fill:#ff8a80"')}${H.T(1400, 480, "λ = ?", "hand", 'style="font-size:60px"')}</g>
+    <g data-s="7">
+      ${[0, 1, 2].map(i => `<path d="M${250 + i * 367 + 8},${200 + 0} L${250 + (i + 1) * 367 - 8},200" stroke="#ffd45c" stroke-width="3" marker-start="url(#arrY)" marker-end="url(#arrY)"/>${H.T(250 + i * 367 + 183, 185, "half-wave", "lbl", 'text-anchor="middle" style="font-size:28px;fill:#ffd45c"')}`).join("")}
+      <path d="M258,835 L976,835" stroke="#c6a6ff" stroke-width="4" marker-start="url(#arrP)" marker-end="url(#arrP)"/>
+      ${H.T(1000, 848, "λ = 2(6 nm)/3 = 4 nm", "disp", 'style="font-size:40px;fill:#c6a6ff"')}
+    </g>`;
+  },
+  html: () => `
+    <div class="hl" data-s="0" data-h="1" style="left:8%;top:22%;width:84%;text-align:center">
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:2cqw;font-size:3.2cqw" class="eq">
+        <div class="card"><i>A</i> sin(<i>kx</i>) ✓</div><div class="card"><i>A</i> cos(<i>kx</i>) ✓</div><div class="card"><i>A</i> e<sup><i>ikx</i></sup> ✓</div>
+      </div>
+      <div class="hand" style="font-size:3.6cqw;margin-top:3cqw">…but what actually fits in the box? 🧵</div>
+    </div>
+    <div class="hl hand" data-s="1" data-h="5" style="left:22%;top:15%;width:32%;font-size:2.8cqw;text-align:center">tied down at both ends!</div>
+    <div class="hl" data-s="3" data-h="5" style="left:4%;top:80%;width:52%;font-size:2.1cqw"><div class="card" style="display:inline-block"><b><i>n</i> half-waves</b> → <span class="eq" style="font-size:1.25em"><i>λ</i> = 2<i>w</i>/<i>n</i></span></div></div>
+    <div class="hl hand" data-s="4" data-h="5" style="left:56%;top:88%;width:40%;font-size:2.5cqw;text-align:center">nodes inside = <i>n</i> − 1</div>
+    <div class="hl hand" data-s="7" style="left:66%;top:3%;width:31%;font-size:2.8cqw;text-align:center">Mon 11/30: done ✓</div>`,
+  init({ svg }) {
+    const g = svg.querySelector("#t2g");
+    let n = 3;
+    const lamTxt = n => n === 1 ? "2w" : n === 2 ? "w" : `2w/${n}`;
+    const draw = () => {
+      const x0 = 260, x1 = 1340, y0 = 500;
+      g.innerHTML = `${H.walls(x0, x1, 270, 730)}${H.string(n, x0, x1, y0, 170, { dur: 1 + n * .3, r: 12 })}
+        ${Array.from({ length: n }, (_, i) => `<path d="M${x0 + (x1 - x0) * i / n + 6},235 L${x0 + (x1 - x0) * (i + 1) / n - 6},235" stroke="#ffd45c" stroke-width="3" marker-start="url(#arrY)" marker-end="url(#arrY)"/>`).join("")}
+        ${H.T(800, 215, `${n} half-wave${n > 1 ? "s" : ""}, each w/${n} long`, "lbl", 'text-anchor="middle" style="font-size:31px;fill:#ffd45c"')}
+        <path d="M${x0 + 6},790 L${x0 + Math.min(1, 2 / n) * (x1 - x0) - 6},790" stroke="#c6a6ff" stroke-width="4" marker-start="url(#arrP)" marker-end="url(#arrP)"/>
+        ${H.T(x0 + Math.min(1, 2 / n) * (x1 - x0) / 2, 840, n === 1 ? "λ = 2w (only half of it fits)" : `one wavelength: λ = ${lamTxt(n)}`, "disp", 'text-anchor="middle" style="font-size:38px;fill:#c6a6ff"')}
+        ${H.T(1400, 520, `${n - 1} node${n - 1 === 1 ? "" : "s"}`, "lbl", 'style="font-size:31px;fill:#ff8a80"')}`;
+    };
+    draw();
+    return {
+      openTry(id, box) {
+        box.innerHTML = `<div class="ctl"><label>Half-waves <i>n</i></label><div class="seg-btns" id="nbtns">${[1, 2, 3, 4, 5, 6].map(v => `<button type="button" data-n="${v}" aria-pressed="${v === n}">${v}</button>`).join("")}</div><output id="nout"></output></div>
+          <div class="note">The wavelength is the length of one full wave: two half-waves. Count the red nodes inside, too.</div>`;
+        const o = box.querySelector("#nout");
+        const upd = () => { o.innerHTML = `λ = ${lamTxt(n)} · ${n - 1} node${n - 1 === 1 ? "" : "s"}`; draw(); };
+        box.querySelectorAll("#nbtns button").forEach(b => b.addEventListener("click", () => { n = +b.dataset.n; box.querySelectorAll("#nbtns button").forEach(x => x.setAttribute("aria-pressed", x === b)); upd(); }));
+        upd();
+      },
+      closeTry() {}
+    };
+  }
+};
+
+/* ---------------- 6. From wiggles to energy ---------------- */
+SCENES.s6 = {
+  svg: () => {
+    // one-wavelength dimension bar, peak to peak, with a λ label above it
+    const lamBar = (xa, xb, yPeak, yBar, col = "#ffd45c") =>
+      `<line x1="${xa}" y1="${yPeak - 8}" x2="${xa}" y2="${yBar - 16}" stroke="${col}" stroke-width="2" stroke-dasharray="4 5" opacity=".8"/>` +
+      `<line x1="${xb}" y1="${yPeak - 8}" x2="${xb}" y2="${yBar - 16}" stroke="${col}" stroke-width="2" stroke-dasharray="4 5" opacity=".8"/>` +
+      `<path d="M${xa},${yBar} L${xb},${yBar}" stroke="${col}" stroke-width="3" marker-start="url(#arrY)" marker-end="url(#arrY)"/>` +
+      `<text x="${(xa + xb) / 2}" y="${yBar - 14}" text-anchor="middle" style="font-family:var(--font-math);font-style:italic;font-size:44px;fill:${col}">λ</text>`;
+    const lad = (x0, x1) => [1, 2, 3].map(n => { const y = 820 - 40 * n * n; return `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="#ffd45c" stroke-width="6" stroke-linecap="round"/>${H.T(x1 + 18, y + 9, `n = ${n}`, "lbl", 'style="font-size:30px;fill:#eef2fb"')}`; }).join("");
+    return `${H.defs()}
+    <g data-s="0" data-h="2">
+      ${H.walls(640, 960, 520, 800, 20)}
+      <g class="bounce bounce-s">${H.coach(655, 680, 110)}</g>
+    </g>
+    <g data-s="2" data-h="5">
+      <line x1="120" y1="330" x2="860" y2="330" stroke="#8f9bb8" stroke-width="2" stroke-dasharray="6 8"/>
+      <path d="${H.curve(t => Math.sin(3 * Math.PI * t), 120, 860, 330, 75)}" fill="none" stroke="#82a8ff" stroke-width="6"/>
+      ${lamBar(243.3, 736.7, 255, 214)}
+      ${H.T(120, 445, "long λ → small k", "lbl", 'style="font-size:31px;fill:#eef2fb"')}
+      <line x1="120" y1="610" x2="860" y2="610" stroke="#8f9bb8" stroke-width="2" stroke-dasharray="6 8"/>
+      <path d="${H.curve(t => Math.sin(10 * Math.PI * t), 120, 860, 610, 75)}" fill="none" stroke="#ff8a80" stroke-width="6"/>
+      ${lamBar(601, 749, 535, 500)}
+      ${H.T(120, 725, "short λ → big k → higher E", "lbl", 'style="font-size:31px;fill:#eef2fb"')}
+    </g>
+    <g data-s="5" data-h="8">
+      ${[1, 2, 3].map((n, i) => `${H.walls(140, 480, 285 + i * 185, 395 + i * 185, 14)}${H.string(n, 140, 480, 340 + i * 185, 44, { w: 4, r: 7, dur: 1 + n * .3 })}`).join("")}
+      <path d="M560,560 L900,560" stroke="#ffd45c" stroke-width="5" marker-end="url(#arrY)"/>
+      ${H.walls(1000, 1340, 400, 840, 18)}
+      ${lad(1010, 1330)}
+      ${H.T(1170, 570, "✗ no energies in between", "lbl", 'text-anchor="middle" style="font-size:28px;fill:#b3bdd4"')}
+    </g>
+    <g data-s="8">
+      ${H.walls(560, 1040, 330, 790)}
+      <path d="${H.psi(1, 560, 1040, 790, 260)}" fill="none" stroke="#82a8ff" stroke-width="6" opacity=".7"/>
+      <path d="M440,560 L520,560" stroke="#ffd45c" stroke-width="7" marker-end="url(#arrY)"/><path d="M1160,560 L1080,560" stroke="#ffd45c" stroke-width="7" marker-end="url(#arrY)"/>
+      ${H.T(800, 855, "narrower box → energies … ?", "hand", 'text-anchor="middle" style="font-size:44px"')}
+    </g>`;
+  },
+  html: () => `
+    <div class="hl hand" data-s="0" data-h="2" style="left:4%;top:24%;width:54%;font-size:4.2cqw;text-align:center;line-height:1.05">Which energies can a trapped electron have?</div>
+    <div class="hl" data-s="1" style="left:60%;top:3.5%;width:37%;text-align:center"><div class="card" style="border-color:var(--st-hi);font-size:2cqw"><span class="eq" style="font-size:1.2em">★ <i>E</i> = ${H.fr("ħ²<i>k</i>²", "2<i>m</i>")}</span><div class="hand" style="font-size:1.3em">bigger <i>k</i>, bigger <i>E</i></div></div></div>
+    <div class="hl" data-s="2" data-h="5" style="left:60%;top:30%;width:37%;font-size:2.1cqw"><div class="card" style="display:flex;align-items:center;gap:1.4cqw"><span class="eq nw" style="font-size:1.25em"><i>k</i> = ${H.fr("2π", "<i>λ</i>")}</span><span>how fast ψ wiggles along <i>x</i></span></div></div>
+    <div class="hl" data-s="3" data-h="5" style="left:60%;top:52%;width:37%;font-size:1.95cqw;text-align:center"><div class="hand" style="font-size:1.6em">wigglier ψ → more energy</div><div class="dimc">${H.fr("d²ψ", "d<i>x</i>²")} = how sharply ψ curves<br>= the kinetic-energy part</div></div>
+    <div class="hl" data-s="4" data-h="5" style="left:60%;top:76%;width:37%;font-size:1.9cqw"><div class="card"><span class="purc">Physics flashback:</span> <span class="nw">de Broglie, <i>λ</i> = <i>h</i>/<i>p</i></span>. Short <i>λ</i> → big <i>p</i> → big <span class="nw">KE = <i>p</i>²/2<i>m</i></span></div></div>
+    <div class="hl" data-s="5" data-h="8" style="left:4%;top:20%;width:54%;font-size:2cqw"><span class="hic">only certain λ fit</span> → <span class="nw">only certain <i>k</i></span> → <span class="nw">only certain <i>E</i></span></div>
+    <div class="hl hand" data-s="5" data-h="8" style="left:46%;top:46%;width:14%;font-size:2.6cqw;text-align:center">quantized!</div>
+    <div class="hl hand" data-s="6" data-h="8" style="left:4%;top:90%;width:52%;font-size:2.1cqw">Nobody told the electron to have levels. The walls did.</div>
+    <div class="hl" data-s="7" data-h="8" style="left:24%;top:36%;width:52%;font-size:2.2cqw;text-align:center"><div class="card solid" style="border-color:var(--st-hi);border-width:2px;box-shadow:0 1.5cqw 4cqw -1cqw #000">🤔 <b>Chew on this:</b> could the electron in the box ever have <span class="nw"><b>zero</b> energy?</span> <span class="nw">What would ψ look like?</span><div class="hand" style="font-size:1.2em;margin-top:.4cqw">hold that thought until Wed 12/02!</div></div></div>`
+};
+
+/* ---------------- 7. Squeeze the box ---------------- */
+SCENES.s7 = {
+  svg: () => `${H.defs()}
+    <g id="t3g" data-s="0"></g>
+    <g data-s="2">
+      ${[["#4d7dff", 18], ["#29c6c9", 24], ["#7be36a", 30], ["#ffb02e", 37], ["#ff4a3d", 45]].map(([c, r], i) => {
+        const x = 1080 + i * 100;
+        return `<circle cx="${x + 30}" cy="680" r="70" fill="${c}" opacity=".35" filter="url(#blur30)"/>
+          <rect x="${x}" y="590" width="60" height="160" rx="10" fill="${c}" fill-opacity=".55" stroke="#eef2fb" stroke-opacity=".6" stroke-width="2.5"/>
+          <rect x="${x - 4}" y="566" width="68" height="26" rx="5" fill="#8f9bb8"/>
+          <circle cx="${x + 30}" cy="800" r="${r / 2}" fill="${c}"/>`;
+      }).join("")}
+      ${H.T(1080, 860, "smaller dots", "lbl", 'style="font-size:28px"')}${H.T(1540, 860, "bigger dots", "lbl", 'text-anchor="end" style="font-size:28px"')}
+    </g>`,
+  html: () => `
+    <div class="hl" id="t3w" data-s="0" style="left:66%;top:16%;width:31%;text-align:center"></div>
+    <div class="hl hand" data-s="1" style="left:63%;top:33%;width:35%;font-size:2.7cqw;text-align:center;line-height:1.05">narrower → higher <u>and</u> farther apart</div>
+    <div class="hl" data-s="2" style="left:66%;top:52%;width:31%;font-size:1.9cqw;text-align:center">same material, different size → <b>different color</b> <span class="dimc">(quantum dots)</span></div>`,
+  init({ svg, hl }) {
+    const g = svg.querySelector("#t3g"), wl = hl.querySelector("#t3w");
+    let w = 1.0;
+    const yOf = u => 820 - u * 34;  // u = n^2 / w^2 (w in nm)
+    const draw = () => {
+      const px = 230, cx = 640, x0 = cx - w * px / 2, x1 = cx + w * px / 2;
+      let s = `${H.axis(130, 840, 150)}${H.walls(x0, x1, 150, 840, 24)}`;
+      // faint ghosts: the levels at w = 1.00 nm
+      for (let n = 1; n <= 4; n++) { const y = yOf(n * n); s += `<line x1="${cx - 260}" y1="${y}" x2="${cx + 260}" y2="${y}" stroke="#8f9bb8" stroke-width="2" stroke-dasharray="4 8" opacity=".55"/>`; }
+      const off = [];
+      for (let n = 1; n <= 4; n++) {
+        const y = yOf(n * n / (w * w));
+        if (y < 165) { off.push(n); continue; }
+        s += `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="#ffd45c" stroke-width="5"/>
+          <path d="${H.psi(n, x0, x1, y, 22)}" fill="none" stroke="#82a8ff" stroke-width="3.5"/>
+          ${H.T(x1 + 36, y + 9, `n = ${n}`, "lbl", 'style="font-size:30px;fill:#eef2fb"')}`;
+      }
+      if (off.length) s += `${H.T(x1 + 36, 200, `↑ n = ${off.join(", ")}: off the chart`, "lbl", 'style="font-size:28px;fill:#ffd45c"')}`;
+      s += H.T(cx, 878, "dashed: where the levels were at w = 1.00 nm", "lbl", 'text-anchor="middle" style="font-size:28px"');
+      g.innerHTML = s;
+      wl.innerHTML = `<div class="big" style="font-size:4.4cqw">w = ${w.toFixed(2)} nm</div>`;
+    };
+    draw();
+    return {
+      openTry(id, box) {
+        box.innerHTML = `<div class="ctl"><label for="ww">Box width <i>w</i></label><input type="range" id="ww" min="0.5" max="2" step="0.01" value="${w}"><output id="wout">${w.toFixed(2)} nm</output></div>
+          <div class="note">The dashed lines show where the levels sat at w = 1.00 nm. Squeeze the box, then stretch it.</div>`;
+        const r = box.querySelector("#ww"), o = box.querySelector("#wout");
+        r.addEventListener("input", () => { w = +r.value; o.textContent = w.toFixed(2) + " nm"; draw(); });
+      },
+      closeTry() {}
+    };
+  }
+};
+
+/* ---------------- 8. How thin to glow? ---------------- */
+SCENES.s8 = {
+  svg: () => `${H.defs()}
+    <g data-s="0">
+      ${H.walls(220, 680, 220, 820)}
+      <line x1="220" y1="720" x2="680" y2="720" stroke="#ffd45c" stroke-width="6"/>${H.T(700, 730, "n = 1", "lbl", 'style="font-size:31px;fill:#eef2fb"')}
+      <line x1="220" y1="420" x2="680" y2="420" stroke="#ffd45c" stroke-width="6"/>${H.T(700, 430, "n = 2", "lbl", 'style="font-size:31px;fill:#eef2fb"')}
+      <g class="drop">${H.el(450, 402, 16)}</g>
+      <path d="M400,432 L400,700" stroke="#8f9bb8" stroke-width="3" stroke-dasharray="8 8" marker-end="url(#arr)"/>
+      ${H.photon(480, 570, 860, 520, "#ffe066", { wl: 40, amp: 16, w: 6 })}
+      ${H.T(880, 515, "photon", "hand", 'style="font-size:34px"')}
+    </g>
+    <g data-s="1">
+      <rect x="900" y="650" width="560" height="44" fill="url(#spec)"/>
+      <rect x="860" y="650" width="40" height="44" fill="#4b2f8f"/><rect x="1460" y="650" width="40" height="44" fill="#5a1a1a"/>
+      ${H.T(880, 726, "UV", "lbl", 'text-anchor="middle" style="font-size:28px"')}${H.T(1480, 726, "IR", "lbl", 'text-anchor="middle" style="font-size:28px"')}
+      ${H.T(900, 780, "big drop → blue / UV", "lbl", 'style="font-size:30px;fill:#eef2fb"')}${H.T(1500, 780, "small drop → red / IR", "lbl", 'text-anchor="end" style="font-size:30px;fill:#eef2fb"')}
+    </g>`,
+  html: () => `
+    <div class="hl" data-s="1" style="left:56%;top:20%;width:40%;text-align:center"><div class="card eq" style="font-size:2.6cqw">Δ<i>E</i> = <i>E</i><sub>2</sub> − <i>E</i><sub>1</sub> = ${H.fr("<i>hc</i>", "<i>λ</i>")}</div></div>
+    <div class="hl hand" data-s="2" data-h="3" style="left:54%;top:42%;width:44%;font-size:3cqw;text-align:center;line-height:1.05">How narrow for light you can see?</div>
+    <div class="hl" data-s="3" data-h="4" style="left:54%;top:40%;width:44%;text-align:center"><div class="hand" style="font-size:3cqw;line-height:1.05">Bluer photon: narrower box, or wider?</div><div class="dimc" style="font-size:1.9cqw;margin-top:.8cqw">Answer below the video ↓</div></div>
+    <div class="hl hand" data-s="4" style="left:54%;top:40%;width:44%;font-size:3cqw;text-align:center;line-height:1.05">Exactly how narrow? <span class="nw">We'll crack it in class ✏️</span></div>`
+};
+
+/* ---------------- 9. See you Wednesday ---------------- */
+SCENES.s9 = {
+  svg: () => `${H.defs()}
+    <g data-s="4"><g class="bounce bounce-s">${H.coach(1230, 560, 170)}</g></g>`,
+  html: () => `
+    <div class="hl" data-s="0" style="left:4%;top:15%;width:52%;font-size:2cqw"><div class="card"><span class="step-n">1</span>Find ψ with <span class="eq nw">${H.fr("d²ψ", "d<i>x</i>²")} = −<i>k</i>²ψ</span>: <span class="nw">sin, cos, e<sup><i>ikx</i></sup></span> all qualify</div></div>
+    <div class="hl" data-s="1" style="left:4%;top:33%;width:52%;font-size:2cqw"><div class="card"><span class="step-n">2</span>ψ is tied down at both walls → only whole half-waves fit: <span class="eq nw"><i>λ</i> = 2<i>w</i>/<i>n</i></span></div></div>
+    <div class="hl" data-s="2" style="left:4%;top:53%;width:52%;font-size:2cqw"><div class="card"><span class="step-n">3</span>Shorter <i>λ</i> → bigger <i>k</i> → higher <i>E</i>: energy is <b>quantized</b>, and a smaller box means <span class="nw">higher, more spread-out levels</span></div></div>
+    <div class="hl" data-s="3" style="left:60%;top:15%;width:37%;font-size:1.95cqw"><div class="card" style="border-color:var(--st-purple)"><b class="purc">Next in class</b><div style="margin-top:.5cqw;line-height:1.6">☐ Which function survives the walls?<br>☐ Which <i>k</i>'s are allowed?<br>☐ A formula for the energies<br>☐ Crack the puzzle: how thin to glow?</div></div></div>
+    <div class="hl" data-s="4" style="left:4%;top:79%;width:66%;font-size:2cqw"><div class="card" style="border-color:var(--st-hi)">↓ <b>Below the video:</b> code word + summary, and <b>your questions</b> (optional) → Canvas by <b class="nw">Wed 12/02, 11:59 a.m.</b> · bring your string 🧵</div></div>`
+};
+
+</script>
+<script>
+(() => {
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const stage = $("#stage"), svg = $("#svg"), hl = $("#hl");
+const panel = $("#panel"), capWrap = $("#caption"), capText = $("#captext");
+// NARRATE: Coach Emori's narrator/recording view. ME: lesson narrated by Coach Emori (not the AI voice).
+const NARRATE = LESSON.mode === "narrate", ME = LESSON.narrator === "emori";
+const KEY = "nano2314-pib-lesson-261202-v1" + (NARRATE ? "-narrator" : "");
+const store = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
+store.answers = store.answers || {}; store.sims = store.sims || {};
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
+
+// flatten beats
+const beats = [];
+LESSON.scenes.forEach((sc, si) => sc.beats.forEach((b, bi) => beats.push({ ...b, si, step: bi, kind: b.kind || "narr" })));
+const checks = beats.filter(b => b.kind === "check").map(b => b.check);
+const durOf = b => DUR[b.id] || Math.max(3, b.say.split(/\s+/).length / 2.6);
+const sceneDur = LESSON.scenes.map((_, si) => beats.filter(b => b.si === si).reduce((a, b) => a + durOf(b), 0));
+const total = sceneDur.reduce((a, b) => a + b, 0);
+const beatStart = []; { let t = 0; beats.forEach((b, i) => { beatStart[i] = t; t += durOf(b); }); }
+const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+
+let cur = 0, curScene = -1, playing = false, waiting = null, rate = store.rate || 1, timer = null, fakeT = 0, fakeStart = 0;
+const audio = new Audio(); audio.preload = "auto";
+let sceneApi = null;
+
+// ---------- chrome ----------
+$("#course").textContent = LESSON.course;
+const dots = $("#dots");
+checks.forEach(c => { const d = document.createElement("span"); d.className = "dot"; d.dataset.c = c.id; dots.appendChild(d); });
+const chapEl = $("#chapters"), tl = $("#timeline");
+LESSON.scenes.forEach((sc, si) => {
+  const nC = sc.beats.filter(b => b.kind === "check").length;
+  const b = document.createElement("button"); b.type = "button"; b.className = "chap"; b.dataset.si = si;
+  b.innerHTML = `<span class="n">${String(si + 1).padStart(2, "0")}</span><span>${sc.title}</span><span class="st">${nC ? `<span class="ci" title="check-ins">?${nC > 1 ? "×" + nC : ""}</span> ` : ""}${fmt(sceneDur[si])}</span>`;
+  b.addEventListener("click", () => jump(beats.findIndex(x => x.si === si), true));
+  chapEl.appendChild(b);
+  const s = document.createElement("div"); s.className = "seg"; s.style.flex = String(sceneDur[si]); s.title = `${si + 1}. ${sc.title}`;
+  s.innerHTML = '<div class="fill"></div>'; s.dataset.si = si; tl.appendChild(s);
+});
+tl.addEventListener("click", e => {
+  const seg = e.target.closest(".seg"); if (!seg) return;
+  const si = +seg.dataset.si, r = seg.getBoundingClientRect(), f = (e.clientX - r.left) / r.width;
+  const list = beats.map((b, i) => i).filter(i => beats[i].si === si);
+  let acc = 0, pick = list[0]; const target = f * sceneDur[si];
+  for (const i of list) { if (acc + durOf(beats[i]) / 2 > target) { pick = i; break; } acc += durOf(beats[i]); pick = i; }
+  jump(pick, true);
+});
+// transcript
+$("#txbody").innerHTML = LESSON.scenes.map((sc, si) => `<h4>${si + 1}. ${sc.title}</h4>` + sc.beats.map(b => `<p>${b.say}</p>`).join("")).join("");
+
+function record(k, v) { store.sims[k] = v; save(); refreshSummary(); }
+const plain = h => String(h).replace(/<sup>(.*?)<\/sup>/g, "^$1").replace(/<sub>(.*?)<\/sub>/g, "_$1").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+function answerText(c, r) {
+  if (!r) return "(not answered yet)";
+  if (c.type === "mc") {
+    const tried = r.tried || [];
+    const first = plain(c.options[r.first != null ? r.first : tried[0]]);
+    if (r.ok) return tried.length > 1 ? `${first} ✗, then ${plain(c.options[c.answer])} ✓` : `${first} ✓`;
+    return `${tried.map(k => plain(c.options[k])).join(", ")} (moved on)`;
+  }
+  const vals = (r.tries || (r.val != null ? [r.val] : [])).map(v => v + (c.unit ? " " + c.unit : ""));
+  if (!vals.length) return r.ok ? "✓" : "(showed the solution)";
+  return vals.join(" → ") + (r.ok ? " ✓" : " (moved on)");
+}
+function refreshSummary() {
+  const box = $("#summary"); if (!box) return;
+  const n = checks.filter(c => store.answers[c.id]).length, done = n === checks.length;
+  const lines = [`NANO 2314 · ${LESSON.title} (pre-class video for Wed 12/02, Fall 2026)`, done ? `Code word: ${LESSON.code_word}` : `Code word: locked (${n} of ${checks.length} check-ins done)`, ""];
+  checks.forEach((c, i) => lines.push(`Check-in ${i + 1} [${c.short || plain(c.q)}]  ${answerText(c, store.answers[c.id])}`));
+  const g = store.sims.glow;
+  if (g) lines.push("", `Glow finder: last width ${g.w.toFixed(2)} nm → λ ≈ ${g.lam} nm (${g.color})${g.seenVisible ? "; found visible light" : ""}`);
+  const m = (store.muddy || "").trim(), q = (store.curious || "").trim();
+  lines.push("", "Still confusing / my questions: " + (m || "(nothing entered)"));
+  lines.push("Want to learn more about: " + (q || "(nothing entered)"));
+  if (done && !store.finished) { store.finished = new Date().toISOString(); save(); }
+  if (store.finished) lines.push("", "Finished: " + new Date(store.finished).toLocaleString());
+  box.textContent = lines.join("\n");
+}
+function refreshChecks() {
+  const n = checks.filter(c => store.answers[c.id]).length;
+  $("#checks-label").textContent = `Check-ins ${n} / ${checks.length}`;
+  dots.querySelectorAll(".dot").forEach(d => d.classList.toggle("done", !!store.answers[d.dataset.c]));
+  const code = $("#hw-code");
+  if (n === checks.length) code.textContent = LESSON.code_word;
+  else code.textContent = `🔒 answer all ${checks.length} check-ins to unlock (${n} done)`;
+  window.__allChecks = n === checks.length;
+  refreshSummary();
+}
+
+// ---------- scene rendering ----------
+function applySteps(step, instant) {
+  if (instant) stage.classList.add("instant");
+  stage.querySelectorAll("[data-s]").forEach(el => {
+    const s = +el.dataset.s, h = el.dataset.h != null ? +el.dataset.h : Infinity;
+    const x = el.dataset.x ? el.dataset.x.split(",").map(Number) : null;
+    el.classList.toggle("on", s <= step && step < h && !(x && x.includes(step)));
+  });
+  if (sceneApi && sceneApi.state) sceneApi.state(step, instant);
+  if (instant) { stage.offsetHeight; requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove("instant"))); }
+}
+// keep an arrow / equals sign on the same line as what follows it
+function glue(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    // never end a line on an arrow, an equals sign, an article, or "red" before "LED"
+    const d = n.data.replace(/([→≈=←]) /g, "$1\u00A0").replace(/\b(a|an|the|A|An|The) (?=\S)/g, "$1\u00A0").replace(/\b([Rr]ed) LED/g, "$1\u00A0LED");
+    if (d !== n.data) n.data = d;
+  }
+}
+function renderScene(si) {
+  if (sceneApi && sceneApi.destroy) sceneApi.destroy();
+  const def = SCENES[LESSON.scenes[si].id];
+  const head = `<div class="hl s-head" data-s="0"><div class="t"><span class="n">${String(si + 1).padStart(2, "0")}</span>${LESSON.scenes[si].title}</div></div>`;
+  svg.innerHTML = def.svg ? def.svg() : "";
+  hl.innerHTML = head + (def.html ? def.html() : "");
+  glue(hl);
+  sceneApi = def.init ? (def.init({ svg, hl, stage, panel, helpers: H, record }) || {}) : {};
+  curScene = si;
+  document.querySelectorAll(".chap").forEach(c => c.classList.toggle("cur", +c.dataset.si === si));
+  document.querySelectorAll(".seg").forEach(c => c.classList.toggle("cur", +c.dataset.si === si));
+}
+
+// ---------- playback ----------
+function setPlayIcon() {
+  $("#playicon").innerHTML = playing ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4v16l13-8z"/>';
+  $("#play").setAttribute("aria-label", playing ? "Pause" : "Play");
+}
+function stopMedia() { audio.pause(); clearInterval(timer); timer = null; }
+function enter(i, { instant = false, autoplay = true } = {}) {
+  stopMedia();
+  cur = Math.max(0, Math.min(beats.length - 1, i));
+  const b = beats[cur];
+  if (b.si !== curScene) {
+    renderScene(b.si); applySteps(-1, true);
+    if (instant) applySteps(b.step, true);
+    else requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (cur === beats.indexOf(b)) applySteps(b.step, false); })));
+  } else applySteps(b.step, instant);
+  if (!instant && sceneApi && sceneApi.enter) sceneApi.enter(b.step);
+  capText.innerHTML = b.say;
+  hidePanel(); waiting = null;
+  store.beat = cur; save();
+  updateTime(0);
+  if (autoplay) playBeat(); else { playing = false; setPlayIcon(); }
+  if (NARRATE) narrUpdate();
+}
+function jump(i, autoplay) {
+  const b = beats[i]; const sameScene = b.si === curScene;
+  if (sameScene && i < cur) { renderScene(b.si); applySteps(-1, true); }
+  stopMedia();
+  enter(i, { instant: true, autoplay });
+}
+function playBeat() {
+  if (NARRATE) { playing = false; setPlayIcon(); return; } // the narrator advances by hand
+  const b = beats[cur]; playing = true; setPlayIcon();
+  const src = AUDIO[b.id];
+  if (src) {
+    audio.src = src; audio.playbackRate = rate; audio.currentTime = 0;
+    audio.play().catch(() => { fakePlay(b); });
+  } else fakePlay(b);
+}
+function fakePlay(b) {
+  fakeT = 0; fakeStart = performance.now();
+  clearInterval(timer);
+  timer = setInterval(() => {
+    if (!playing) return;
+    fakeT += 0.1 * rate; updateTime(fakeT);
+    if (fakeT >= durOf(b)) { clearInterval(timer); timer = null; beatDone(); }
+  }, 100);
+}
+audio.addEventListener("timeupdate", () => updateTime(audio.currentTime));
+audio.addEventListener("ended", () => beatDone());
+function beatDone() {
+  const b = beats[cur];
+  if (b.kind === "check") { waiting = "check"; showCheck(b); playing = false; setPlayIcon(); return; }
+  if (b.kind === "try") { waiting = "try"; showTry(b); playing = false; setPlayIcon(); return; }
+  if (cur >= beats.length - 1) { playing = false; setPlayIcon(); return; }
+  setTimeout(() => { if (playing && !waiting) enter(cur + 1); }, 380);
+}
+function togglePlay() {
+  if (!$("#start").hidden) { begin(store.beat && store.beat > 0 ? store.beat : 0); return; }
+  if (waiting) { const c = panel.querySelector(".continue"); if (c && !c.disabled) c.click(); return; }
+  if (playing) { playing = false; audio.pause(); }
+  else {
+    playing = true;
+    if (AUDIO[beats[cur].id] && audio.src && !audio.ended && audio.currentTime > 0) audio.play().catch(() => {});
+    else if (!AUDIO[beats[cur].id] && timer) {}
+    else playBeat();
+  }
+  setPlayIcon();
+}
+function updateTime(t) {
+  const el = beatStart[cur] + Math.min(t, durOf(beats[cur]));
+  $("#time").textContent = `${fmt(el)} / ${fmt(total)}`;
+  let acc = 0;
+  document.querySelectorAll(".seg").forEach((s, si) => {
+    const f = Math.max(0, Math.min(1, (el - acc) / sceneDur[si])); acc += sceneDur[si];
+    s.querySelector(".fill").style.width = (f * 100) + "%";
+  });
+}
+
+// ---------- panel: check-ins & try ----------
+function hidePanel() { panel.hidden = true; panel.innerHTML = ""; if (sceneApi && sceneApi.closeTry) sceneApi.closeTry(); }
+function contBtn(label = "Continue ▶") {
+  const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-acc continue"; b.textContent = label;
+  b.addEventListener("click", () => { hidePanel(); waiting = null; enter(cur + 1); });
+  return b;
+}
+function showCheck(b) {
+  const c = b.check, prev = store.answers[c.id];
+  panel.hidden = false;
+  panel.innerHTML = `<div class="tag">Check-in ${checks.indexOf(c) + 1} of ${checks.length}</div><h3>${c.q}</h3>`;
+  const fb = document.createElement("div"); fb.className = "fb"; fb.hidden = true;
+  const cont = contBtn(); cont.disabled = true;
+  if (c.type === "mc") {
+    // A wrong pick is marked and locked, with a nudge; the right answer is never shown until it is picked.
+    const opts = document.createElement("div"); opts.className = "opts";
+    const hintFor = k => Array.isArray(c.wrong) ? c.wrong[k] : c.wrong;
+    const btns = c.options.map((o, k) => {
+      const ob = document.createElement("button"); ob.type = "button"; ob.className = "opt"; ob.innerHTML = o;
+      ob.addEventListener("click", () => pick(k, true));
+      opts.appendChild(ob); return ob;
+    });
+    const pick = (k, fresh) => {
+      const ok = k === c.answer;
+      if (ok) { btns.forEach(x => { x.disabled = true; }); btns[k].classList.add("right"); }
+      else { btns[k].classList.add("wrong"); btns[k].disabled = true; }
+      fb.hidden = false; fb.className = "fb " + (ok ? "ok" : "no");
+      fb.innerHTML = ok ? "✓ " + c.right : "✗ " + hintFor(k) + " <b>Try again</b>, or press Continue to move on.";
+      if (fresh) {
+        const r = store.answers[c.id] || { first: k, ok: false, tried: [] };
+        r.tried = [...new Set([...(r.tried || []), k])]; if (ok) r.ok = true;
+        store.answers[c.id] = r; save(); refreshChecks();
+        const next = ok ? cont : btns.find(x => !x.disabled); (next || cont).focus({ preventScroll: true });
+      }
+      cont.disabled = false;
+    };
+    panel.appendChild(opts);
+    if (prev) {
+      const tried = prev.tried || (prev.pick != null ? [prev.pick] : []);
+      tried.slice().sort((a, b) => (a === c.answer) - (b === c.answer)).forEach(k => pick(k, false));
+    }
+  } else {
+    const row = document.createElement("div"); row.className = "row";
+    row.innerHTML = `<label for="numin" class="note">${c.label || "Your answer"}</label><input id="numin" class="numin" inputmode="decimal" autocomplete="off" placeholder="${c.placeholder || ""}"> <span>${c.unit || ""}</span>`;
+    const go = document.createElement("button"); go.type = "button"; go.className = "btn btn-acc"; go.textContent = "Check";
+    const sol = document.createElement("button"); sol.type = "button"; sol.className = "btn btn-soft"; sol.textContent = "Show solution";
+    sol.hidden = !(prev && (prev.tries || []).length >= 2); // offered only after two honest attempts
+    row.append(go, sol); panel.appendChild(row);
+    const solBox = document.createElement("div"); solBox.className = "fb info"; solBox.hidden = true; solBox.innerHTML = "<b>Worked solution:</b> " + c.solution;
+    const inp = row.querySelector("input");
+    const check = (fresh = true) => {
+      const raw = inp.value.trim().replace(/[−–—]/g, "-").replace(/,/g, ".").replace(/×\s*10\^?/g, "e").replace(/\s/g, "");
+      const v = parseFloat(raw);
+      if (!isFinite(v)) { fb.hidden = false; fb.className = "fb no"; fb.textContent = "Type a number, like 2.5 (use - for a minus sign)"; return; }
+      let ok = v >= c.min && v <= c.max, msg;
+      if (ok) msg = "✓ Nice! " + `${v}${c.unit ? " " + c.unit : ""} is right.`;
+      else {
+        const rule = (c.rules || []).find(r => r.near != null ? Math.abs(v - r.near) <= 0.02 * Math.abs(r.near) + 0.005 : r.lt != null ? v < r.lt : r.gt != null ? v > r.gt : false);
+        msg = "✗ " + (rule ? rule.msg : (c.off || "Not quite."));
+      }
+      const nTries = fresh ? ((store.answers[c.id] || {}).tries || []).length + 1 : ((prev || {}).tries || []).length;
+      if (!ok) msg += nTries >= 2 ? " Try again, or press Show solution." : " Use the hint and try again.";
+      fb.hidden = false; fb.className = "fb " + (ok ? "ok" : "no"); fb.innerHTML = msg;
+      if (fresh) { const r = store.answers[c.id] || { tries: [], ok: false }; r.tries = [...(r.tries || []), v]; r.val = r.tries[0]; r.ok = r.ok || ok; store.answers[c.id] = r; save(); refreshChecks(); }
+      // the worked solution appears on its own only after a correct answer; otherwise the student asks for it
+      if (ok) { solBox.hidden = false; sol.hidden = true; } else sol.hidden = nTries < 2;
+      cont.disabled = false;
+    };
+    go.addEventListener("click", () => check());
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") check(); });
+    sol.addEventListener("click", () => { solBox.hidden = false; if (!store.answers[c.id]) { store.answers[c.id] = { tries: [], ok: false }; save(); refreshChecks(); } cont.disabled = false; });
+    panel.append(fb, solBox);
+    if (prev && prev.tries && prev.tries.length) { inp.value = prev.tries[prev.tries.length - 1]; check(false); }
+    setTimeout(() => inp.focus({ preventScroll: true }), 50);
+  }
+  panel.append(fb.parentNode ? document.createTextNode("") : fb, cont);
+}
+function showTry(b) {
+  panel.hidden = false;
+  panel.innerHTML = `<div class="tag" style="color:var(--accent-2)">Try it</div>`;
+  const box = document.createElement("div"); box.className = "ctl-grid"; panel.appendChild(box);
+  if (sceneApi && sceneApi.openTry) sceneApi.openTry(b.try, box);
+  panel.appendChild(contBtn());
+}
+
+// ---------- start / controls ----------
+function begin(i) {
+  $("#start").hidden = true;
+  if (i > 0) { curScene = -1; enter(i, { instant: true }); } else { curScene = -1; enter(0); }
+}
+$("#go").addEventListener("click", () => begin(0));
+if (store.beat > 0 && store.beat < beats.length) {
+  const r = $("#resume"); r.hidden = false; r.textContent = `Resume at chapter ${beats[store.beat].si + 1}`;
+  r.addEventListener("click", () => begin(store.beat));
+}
+$("#play").addEventListener("click", togglePlay);
+$("#prev").addEventListener("click", () => { if (NARRATE || !$("#start").hidden) return; jump(Math.max(0, cur - 1), true); });
+$("#next").addEventListener("click", () => {
+  if (NARRATE || !$("#start").hidden) return;
+  const b = beats[cur];
+  if ((b.kind === "check" || b.kind === "try") && !waiting) { stopMedia(); beatDone(); return; }
+  if (waiting) { const c = panel.querySelector(".continue"); if (c && !c.disabled) c.click(); return; }
+  enter(cur + 1);
+});
+const speeds = [1, 1.25, 1.5, 0.75];
+const setRate = r => { rate = r; audio.playbackRate = r; $("#speed").textContent = (r === 1 ? "1" : r) + "×"; store.rate = r; save(); };
+setRate(rate);
+$("#speed").addEventListener("click", () => setRate(speeds[(speeds.indexOf(rate) + 1) % speeds.length]));
+$("#cc").addEventListener("click", e => { const on = e.currentTarget.getAttribute("aria-pressed") !== "true"; e.currentTarget.setAttribute("aria-pressed", on); capWrap.hidden = !on; });
+document.addEventListener("keydown", e => {
+  if (NARRATE || e.target.closest("input, textarea, select, button.opt")) return;
+  if (e.key === " " && !e.target.closest("button, a")) { e.preventDefault(); togglePlay(); }
+  else if (e.key === "ArrowRight" && !e.target.closest("input")) $("#next").click();
+  else if (e.key === "ArrowLeft" && !e.target.closest("input")) $("#prev").click();
+});
+
+// ---------- Coach Emori's version: labels ----------
+const nSims = beats.filter(b => b.kind === "try").length;
+$("#startmeta").textContent = `≈ ${Math.round(total / 60)} min of video · ${LESSON.scenes.length} chapters · ${checks.length} check-ins · ${nSims} hands-on sims · sound on`;
+$("#due").textContent = LESSON.due || "";
+if (!NARRATE && !Object.keys(AUDIO).length) {
+  const f = document.createElement("span"); f.className = "preview-flag"; f.textContent = "Captions only for now: Coach Emori's narration is on its way";
+  $(".top h1").appendChild(f);
+  $("#startmeta").textContent = $("#startmeta").textContent.replace(" · sound on", " · captions only");
+  $("#captext").textContent = "Press “Start the lesson” to begin. Read the captions under each slide: they move on by themselves, and ⏸ pauses.";
+}
+
+// ---------- narrator view: read along with the slides, record one chapter per file ----------
+let rec = null, meterRaf = 0;
+function narrUpdate() {}
+if (NARRATE) {
+  document.title = "Narrator view · " + document.title;
+  ["#start", "#credit", "#transcript", ".rail .tools", ".checks", "#play", "#speed", "#cc", "#time", "#caption", "#panel"].forEach(s => { const e = $(s); if (e) e.hidden = true; });
+  $(".foot").textContent = "Narrator view: for recording only. Students never see this page.";
+  const box = document.createElement("div"); box.className = "narr";
+  box.innerHTML = `
+    <div class="narr-meta"><span id="n-id"></span><span id="n-cue" class="narr-cue"></span></div>
+    <div class="narr-line" id="n-line"></div>
+    <div class="narr-next" id="n-next"></div>
+    <button class="btn btn-soft narr-try" id="n-try" type="button" hidden></button>
+    <div class="narr-rec">
+      <button class="btn btn-go" id="n-rec" type="button"></button>
+      <button class="btn btn-soft" id="n-stop" type="button" disabled>■ Stop &amp; save</button>
+      <span class="narr-time" id="n-time">0:00</span>
+      <span class="meter" title="Microphone level"><span id="n-lvl"></span></span>
+      <select id="n-mic" aria-label="Microphone"><option value="">Default microphone</option></select>
+    </div>
+    <div class="note" id="n-status">→, PageDown, Space or a presenter clicker: next line. ← or PageUp: back one line. R: flubbed it, redo this line (the last take wins). Recording always starts at line 1 of the chapter you're on.</div>
+    <audio id="n-play" controls hidden></audio>`;
+  document.body.classList.add("narrate");
+  $(".rail").prepend(box);
+  const tryBtn = $("#n-try"), nLine = $("#n-line"), nNextEl = $("#n-next"), nId = $("#n-id"), nCue = $("#n-cue"), recBtn = $("#n-rec"), stopBtn = $("#n-stop"), nTime = $("#n-time"), lvl = $("#n-lvl"), micSel = $("#n-mic"), status = $("#n-status"), playback = $("#n-play");
+  const tNow = () => (performance.now() - rec.t0) / 1000;
+  const say = m => { status.textContent = m; };
+  narrUpdate = () => {
+    const b = beats[cur], n = beats[cur + 1], inCh = beats.filter(x => x.si === b.si);
+    nId.textContent = `Chapter ${b.si + 1} · line ${b.step + 1} of ${inCh.length} · ${b.id}`;
+    nCue.textContent = b.kind === "check" ? "A check-in pops up for students after this line" : b.kind === "try" ? "A hands-on sim opens for students after this line" : "";
+    nLine.innerHTML = b.say;
+    nNextEl.innerHTML = n && n.si === b.si ? "<b>Next:</b> " + n.say : "<b>End of chapter.</b>" + (rec ? " Press Stop &amp; save (or S)." : "");
+    recBtn.textContent = `● Record chapter ${b.si + 1}`;
+    // students get a sim or check-in after this line: let the narrator try it (not mid-recording)
+    tryBtn.hidden = rec || !(b.kind === "check" || b.kind === "try") || !panel.hidden;
+    tryBtn.textContent = b.kind === "check" ? "Try the check-in ▸" : "Try the sim ▸";
+  };
+  tryBtn.addEventListener("click", () => {
+    const b = beats[cur];
+    if (rec || !(b.kind === "check" || b.kind === "try")) return;
+    waiting = b.kind; b.kind === "check" ? showCheck(b) : showTry(b);
+    tryBtn.hidden = true;
+    panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+  const nNext = () => {
+    if (cur >= beats.length - 1) return;
+    if (rec && beats[cur + 1].si !== rec.si) { say("That was the last line of this chapter. Press Stop & save (or S)."); return; }
+    enter(cur + 1, { autoplay: false });
+    if (rec) rec.cues.push({ id: beats[cur].id, t: +tNow().toFixed(2) });
+  };
+  const nPrev = () => {
+    if (cur <= 0 || (rec && beats[cur - 1].si !== rec.si)) return;
+    jump(cur - 1, false);
+    if (rec) rec.cues.push({ id: beats[cur].id, t: +tNow().toFixed(2), back: true });
+  };
+  $("#next").addEventListener("click", nNext);
+  $("#prev").addEventListener("click", nPrev);
+  document.addEventListener("keydown", e => {
+    if (e.target.closest("select, input, textarea")) return;
+    if (e.key === " " && e.target.closest("#panel button")) return; // Space presses the sim's own buttons
+    if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); nNext(); }
+    else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); nPrev(); }
+    else if ((e.key === "s" || e.key === "S") && rec) { e.preventDefault(); stopBtn.click(); }
+    else if ((e.key === "r" || e.key === "R") && rec) { e.preventDefault(); rec.cues.push({ id: beats[cur].id, t: +tNow().toFixed(2), redo: true }); say(`Redo: read line ${beats[cur].step + 1} again whenever you're ready. The last take wins.`); }
+  });
+  // no jumping to another chapter mid-recording
+  [chapEl, tl].forEach(el => el.addEventListener("click", e => { if (rec) { e.stopPropagation(); say("Stop the recording before switching chapters."); } }, true));
+  const listMics = async () => {
+    try {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default");
+      const keep = micSel.value;
+      micSel.innerHTML = '<option value="">Default microphone</option>' + devs.map(d => `<option value="${d.deviceId}">${(d.label || "Microphone").replace(/</g, "&lt;")}</option>`).join("");
+      micSel.value = keep;
+    } catch {}
+  };
+  const download = (blob, name) => {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  };
+  recBtn.addEventListener("click", async () => {
+    if (rec) return;
+    recBtn.blur();
+    if (!navigator.mediaDevices || !window.MediaRecorder) { say("This browser can't record here. Open this file in Chrome or Edge, or record with your own app while you read along."); return; }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: micSel.value ? { exact: micSel.value } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+    } catch (err) { say("Couldn't open the microphone (" + err.name + "). Allow microphone access for this page, then press Record again."); return; }
+    listMics();
+    const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+    const mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 128000 } : {});
+    const si = beats[cur].si, first = beats.findIndex(b => b.si === si);
+    jump(first, false);
+    rec = { si, mr, stream, chunks: [], mime: mr.mimeType || mime, cues: [{ id: beats[first].id, t: 0 }], t0: 0 };
+    const chunks = rec.chunks;
+    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    mr.start(1000); rec.t0 = performance.now();
+    document.body.classList.add("recording"); tryBtn.hidden = true; recBtn.disabled = true; stopBtn.disabled = false; playback.hidden = true;
+    say(`Recording chapter ${si + 1}. Read the line, then press → for the next one. Flubbed it? Press R and read the line again.`);
+    // level meter + clock
+    try {
+      const ac = new (window.AudioContext || window.webkitAudioContext)(), an = ac.createAnalyser(); an.fftSize = 1024;
+      ac.createMediaStreamSource(stream).connect(an); rec.ac = ac;
+      const buf = new Float32Array(an.fftSize);
+      const tick = () => {
+        if (!rec) return;
+        an.getFloatTimeDomainData(buf); let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v));
+        lvl.style.width = Math.min(100, p * 140) + "%"; lvl.style.background = p > 0.9 ? "var(--bad)" : "var(--ok)";
+        nTime.textContent = fmt(tNow());
+        meterRaf = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch {}
+  });
+  stopBtn.addEventListener("click", () => {
+    if (!rec) return;
+    const r = rec, secs = tNow(); rec = null; cancelAnimationFrame(meterRaf); lvl.style.width = "0";
+    r.mr.onstop = () => {
+      const blob = new Blob(r.chunks, { type: r.mime || "audio/webm" });
+      const ext = /mp4/.test(r.mime) ? "m4a" : /ogg/.test(r.mime) ? "ogg" : "webm";
+      const base = `chapter-${String(r.si + 1).padStart(2, "0")}`;
+      download(blob, `${base}.${ext}`);
+      const meta = { chapter: r.si + 1, title: LESSON.scenes[r.si].title, file: `${base}.${ext}`, mime: r.mime, recorded: new Date().toISOString(), seconds: +secs.toFixed(2), cues: r.cues };
+      setTimeout(() => download(new Blob([JSON.stringify(meta, null, 1)], { type: "application/json" }), `${base}-cues.json`), 600);
+      if (playback.src) URL.revokeObjectURL(playback.src);
+      playback.src = URL.createObjectURL(blob); playback.hidden = false;
+      say(`Saved ${base}.${ext} (${fmt(secs)}) and ${base}-cues.json to your Downloads folder. Listen back below. Recording this chapter again makes a new file; the newest one wins.`);
+    };
+    r.mr.stop(); r.stream.getTracks().forEach(t => t.stop()); if (r.ac) r.ac.close();
+    document.body.classList.remove("recording"); recBtn.disabled = false; stopBtn.disabled = true;
+    narrUpdate();
+  });
+  window.addEventListener("beforeunload", e => { if (rec) { e.preventDefault(); e.returnValue = ""; } });
+  window.__narr = { nNext, nPrev, get rec() { return rec; } };
+}
+
+// ---------- init ----------
+glue($("#credit"));
+const muddy = $("#muddy");
+muddy.value = store.muddy || "";
+muddy.addEventListener("input", () => { store.muddy = muddy.value; save(); refreshSummary(); });
+const curious = $("#curious");
+curious.value = store.curious || "";
+curious.addEventListener("input", () => { store.curious = curious.value; save(); refreshSummary(); });
+$("#copysum").addEventListener("click", async () => {
+  const t = $("#summary").textContent;
+  try { await navigator.clipboard.writeText(t); $("#copied").textContent = "Copied! Now paste it into the Canvas assignment."; }
+  catch { const r = document.createRange(); r.selectNodeContents($("#summary")); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); $("#copied").textContent = "Selected: press Ctrl+C (⌘C on a Mac), then paste it into Canvas."; }
+});
+refreshChecks();
+window.__lesson = { beats, enter, jump, get cur() { return cur; }, store };
+renderScene(0); applySteps(0, true);
+updateTime(0);
+if (NARRATE) { curScene = -1; enter(store.beat > 0 && store.beat < beats.length ? store.beat : 0, { instant: true, autoplay: false }); }
+})();
+</script>
+
+</html>
