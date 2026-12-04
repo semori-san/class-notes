@@ -431,6 +431,26 @@ svg .hand { font-size: 40px; }
 @supports not (height: 100svh) { .player { max-width: max(560px, calc((100vh - 215px) * 16 / 9)); } }
 .caption { padding: 10px 16px 12px; min-height: 78px; }
 .caption .who { display: inline; margin: 0 .6em 0 0; }
+/* ---- narrow video frame (12/03): under 760 px wide (e.g. a short window, where the player sits at its 560 px
+   minimum) check-ins, sims and the write step stay inside the video in compact type, instead of dropping below it. */
+.stage.ixs > .panel { padding: 6px 10px 8px; gap: 5px; border-radius: 10px; }
+.stage.ixs > .panel.try { padding: 5px 10px 6px; gap: 3px; max-height: 46%; }
+.stage.ixs > .panel h3, .stage.ixs > .panel.side h3 { font-size: clamp(12px, 2.6cqw, 16px); margin: 0; line-height: 1.3; }
+.stage.ixs > .panel .opt, .stage.ixs > .panel .fb, .stage.ixs > .panel .note, .stage.ixs > .panel .ctl label,
+.stage.ixs > .panel.side .opt, .stage.ixs > .panel.side .fb, .stage.ixs > .panel.wr label { font-size: clamp(11px, 2.3cqw, 15px); line-height: 1.25; }
+.stage.ixs > .panel .opt, .stage.ixs > .panel.side .opt { padding: 3px 8px; border-radius: 7px; }
+.stage.ixs > .panel .fb, .stage.ixs > .panel.side .fb { padding: 3px 8px; margin: 0; }
+.stage.ixs > .panel .opts { gap: 4px; }
+.stage.ixs > .panel .tag { font-size: 11px; }
+.stage.ixs > .panel .btn { padding: 4px 12px; font-size: 13px; }
+.stage.ixs > .panel.try .ctl { grid-template-columns: 96px minmax(0, 1fr) auto; gap: 2px 8px; }
+.stage.ixs > .panel.try .ctl output { font-size: 12px; }
+.stage.ixs > .panel.try .seg-btns { gap: 4px; }
+.stage.ixs > .panel.try .seg-btns button { padding: 2px 8px; font-size: 12px; }
+.stage.ixs > .panel .tryfoot .trynote { flex-basis: 160px; }
+.stage.ixs > .panel.wr { gap: 3px; }
+.stage.ixs > .panel.wr textarea { height: clamp(2.6em, 8cqw, 4.2em); padding: 4px 8px; }
+.stage.ixs > .panel.side { padding: 6px 10px; }
 </style>
 
 <div class="wrap">
@@ -1052,6 +1072,7 @@ SCENES.s3 = {
       const c = tr.querySelector("#cloud1"); if (c) c.setAttribute("transform", `translate(0,${(48 * amp(lam) * Math.sin(phase)).toFixed(1)})`);
       raf = requestAnimationFrame(loop);
     };
+    draw();
     return {
       openTry(id, box) {
         box.innerHTML = `<div class="ctl"><label for="lam">Wavelength of the light</label><input type="range" id="lam" min="400" max="700" step="5" value="650"><output id="lamout"></output></div><div class="note">Slide through the colors. Where does the electron cloud slosh hardest?</div>`;
@@ -1060,7 +1081,8 @@ SCENES.s3 = {
         r.addEventListener("input", () => { lam = +r.value; seen.add(lam); draw(); });
         cancelAnimationFrame(raf); last = 0; raf = requestAnimationFrame(loop);
       },
-      closeTry() { cancelAnimationFrame(raf); out = null; tr.innerHTML = ""; },
+      // the sim's picture stays drawn (at 650 nm) while the "Try it!" line plays, so the slide isn't blank (12/03)
+      closeTry() { cancelAnimationFrame(raf); out = null; lam = 650; seen = new Set([650]); draw(); },
       destroy() { cancelAnimationFrame(raf); }
     };
   }
@@ -1164,7 +1186,7 @@ SCENES.s4 = {
         r.addEventListener("input", () => { d = +r.value; draw(); });
         box.querySelectorAll("#cl button").forEach(b => b.addEventListener("click", () => { clump = +b.dataset.c; box.querySelectorAll("#cl button").forEach(x => x.setAttribute("aria-pressed", x === b)); draw(); }));
       },
-      closeTry() { out = null; d = 20; clump = 0; tr.innerHTML = ""; },
+      closeTry() { out = null; d = 20; clump = 0; draw(); },
       destroy() {}
     };
   }
@@ -1319,7 +1341,10 @@ let sceneApi = null;
 const IX_STAGE = (LESSON.interact || "stage") === "stage", dockEl = $(".dock");
 let panelBelow = false;   // a beat can ask for its check-in under the video ("interact": "below"), e.g. when students must read the slide
 function placePanel() {
-  const inStage = IX_STAGE && !panelBelow && stage.clientWidth >= 620, parent = inStage ? stage : dockEl;
+  // 12/03: in the frame down to a 420 px wide video (the player's 560 px minimum on a short window used to push
+  // check-ins below the video); under 760 px the panel uses compact type (.ixs). Phones in portrait still get it below.
+  const w = stage.clientWidth, inStage = IX_STAGE && !panelBelow && w >= 420, parent = inStage ? stage : dockEl;
+  stage.classList.toggle("ixs", w < 760);
   if (panel.parentNode !== parent) parent.appendChild(panel);
 }
 if (window.ResizeObserver) new ResizeObserver(placePanel).observe(stage);
