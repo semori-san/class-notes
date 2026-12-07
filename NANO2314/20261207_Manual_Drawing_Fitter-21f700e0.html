@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual Drawing Fitter</title>
+<meta name="claude:search" content="Manual drawing fitter: an interactive tool that imports a hand-drawn or screenshot curve and rebuilds it as a mix (superposition) of particle-in-a-box standing waves sin(nπx/w). Sliders and number boxes set c1 to c6; the mix is drawn over the imported curve with a residual plot below, a match score, probabilities and a team leaderboard. Like a Fourier sine series explorer for a quantum box.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Literata:opsz,wght@7..72,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a clear lab instrument for a laptop or projector: calm, exact, everything on one screen.
+   IDEA: a scientific plate: the imported curve in ink, the standing-wave mix in carmine over it, its pieces in six inks below.
+   PICTURE: three stacked live plots (curve + mix, residual, components) filling the left of the screen.
+   COLOUR and TYPE: white ground, ink #10131a, carmine #c1121f for the mix, one ink per standing wave n = 1..6; Literata titles, Inter body.
+   LAYOUT: plots | coefficients | source + team guesses, one 100vh screen at laptop sizes; two columns under 1100px, one under 720px. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e8ebf2);--mute:light-dark(#5b6270,#9aa3b2);
+ --line:light-dark(#d9dde4,#2a303b);--panel:light-dark(#f6f7f9,#161b23);--car:light-dark(#c1121f,#ff5a63);--pru:light-dark(#0b4f8a,#6cb2ff);
+ --curve:light-dark(#10131a,#f1f3f8);--grid:light-dark(#eceef2,#1f252f);--res:light-dark(rgba(193,18,31,.18),rgba(255,90,99,.25));
+ --k1:light-dark(#0b4f8a,#6cb2ff);--k2:light-dark(#d97000,#ffad4d);--k3:light-dark(#1f8f3a,#5fd17a);--k4:light-dark(#7b3fb5,#b88cf0);--k5:light-dark(#008a9c,#4fd3e3);--k6:light-dark(#b0306f,#f07ab3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1{font:600 22px/1.1 Literata,Georgia,serif;margin:0;white-space:nowrap}
+h2{font:600 13px/1.3 Inter,system-ui,sans-serif;margin:0 0 4px;color:var(--mute)}
+.top{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;padding:8px 14px 4px}
+.top p{margin:0;color:var(--mute);font-size:13px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 300px 330px;gap:10px;padding:4px 14px 10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.col{display:flex;flex-direction:column;gap:10px}
+.plots{display:flex;flex-direction:column}
+.fig{position:relative;min-height:90px}.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#fPlot{flex:2.3}#fResid{flex:.9}#fComp{flex:1.5}
+@media(min-width:1100px) and (min-height:600px){body{height:100vh;overflow:hidden;display:flex;flex-direction:column}
+ .app{flex:1;min-height:0}.app>*{min-height:0;overflow:auto}.plots{overflow:hidden}}
+@media(max-width:1099px){.app{grid-template-columns:minmax(0,1fr) 300px}.plots{height:calc(100vh - 70px);min-height:520px}.src{grid-column:1/-1}}
+@media(max-width:719px){.app{grid-template-columns:minmax(0,1fr)}.plots{height:auto}#fPlot{height:260px;flex:none}#fResid{height:110px;flex:none}#fComp{height:170px;flex:none}}
+.plab{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12.5px;color:var(--mute);margin-top:4px}
+.score{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;margin:4px 2px 0}
+.big{font:700 28px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.lbl{font-size:12.5px;color:var(--mute)}
+.sw{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:4px;border-radius:2px}
+.crow{display:grid;grid-template-columns:34px minmax(0,1fr) 66px;gap:6px;align-items:center;margin:1px 0}
+.crow b{font:600 16px Literata,Georgia,serif}.crow b sub{font-size:11px}
+input[type=range]{width:100%;height:24px;margin:0;accent-color:var(--car)}
+input[type=number],input[type=text],select{width:100%;font:14px Inter,system-ui,sans-serif;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+button,.btn{font:600 13px Inter,system-ui,sans-serif;min-height:32px;padding:4px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover,.btn:hover{border-color:var(--mute)}button:focus-visible,input:focus-visible,select:focus-visible,.btn:focus-within{outline:2px solid var(--pru);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.pri{background:var(--car);color:#fff;border-color:var(--car)}
+.row{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:4px 0}
+.sep{border-top:1px solid var(--line);margin:6px 0}
+.probs{display:grid;grid-template-columns:28px minmax(0,1fr) 48px;gap:1px 6px;font-size:12.5px;align-items:center}
+.bar{height:9px;background:var(--grid);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%}
+.probs span:nth-child(3n),.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#imgwrap{position:relative;border:1px dashed var(--line);border-radius:8px;min-height:120px;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+#imgwrap.drag{border-color:var(--car)}
+#src{display:block;max-width:100%;max-height:30vh;width:auto;height:auto;cursor:crosshair;touch-action:none}
+#empty{text-align:center;color:var(--mute);padding:14px;font-size:13.5px}
+.msg{font-size:12.5px;color:var(--mute);margin-top:4px;min-height:1.3em}.msg.err{color:var(--car)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:3px;border-bottom:1px solid var(--line);text-align:left}
+td.num,th.num{text-align:right}tr.pick{cursor:pointer}tr.pick:hover{background:var(--grid)}
+.x{min-height:26px;padding:1px 7px;font-size:12px}
+label.ck{font-size:13px;display:flex;gap:5px;align-items:center}
+.hint{font-size:12px;color:var(--mute)}
+details.hint summary{cursor:pointer}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<div class="top"><h1>Manual drawing fitter</h1>
+<p>Any curve that is 0 at both walls is a mix of standing waves: ψ = <i>c</i>₁ψ₁ + <i>c</i>₂ψ₂ + … + <i>c</i>₆ψ₆, with ψ<sub><i>n</i></sub> = sin(<i>n</i>π<i>x</i>/<i>w</i>).</p></div>
+
+<div class="app">
+ <section class="card plots" aria-label="Plots">
+  <div class="plab" style="margin-top:0"><span><span class="sw" style="background:var(--curve);height:4px"></span>imported curve</span>
+   <span><span class="sw" style="background:var(--car)"></span>your mix c₁ψ₁ + … + c₆ψ₆</span>
+   <label class="ck" style="font-size:12.5px"><input type="checkbox" id="ckPieces"> also show the pieces here</label></div>
+  <div class="fig" id="fPlot"><canvas id="plot" aria-label="Plot of the imported curve and the standing-wave mix between x = 0 and x = w"></canvas></div>
+  <div class="plab"><span>Residual: imported curve − your mix</span></div>
+  <div class="fig" id="fResid"><canvas id="resid" aria-label="Residual plot: imported curve minus the mix"></canvas></div>
+  <div class="plab" id="compLeg"></div>
+  <div class="fig" id="fComp"><canvas id="comp" aria-label="The standing-wave pieces c_n psi_n of the mix, one color per n"></canvas></div>
+  <div class="score"><div><span class="lbl">Match </span><span class="big" id="match">–</span></div>
+   <div><span class="lbl">RMS residual </span><span class="big" id="rms" style="font-size:20px">–</span></div>
+   <div class="lbl">Match = 1 − (area of residual²) / (area of curve²)</div></div>
+ </section>
+
+ <section class="card col" aria-label="Coefficients" style="gap:0">
+  <h2>Coefficients c₁ to c₆</h2>
+  <label class="ck" style="margin-bottom:3px"><input type="checkbox" id="ckLock" checked> Use only c₁, c₂, c₃ (lock c₄, c₅, c₆ at 0)</label>
+  <div id="crows"></div>
+  <div class="row"><button id="bZero">All 0</button><button id="bNormC" title="Divide every c by √(Σc²)">Normalize c's</button><button id="bFit" class="pri">Best fit (reveal)</button></div>
+  <div class="sep"></div>
+  <h2>Curve scale</h2>
+  <div class="crow"><b>×</b><input type="range" id="sR" min="-1.2" max="1.2" step="0.005" value="0" aria-label="Curve scale (log slider)"><input type="number" id="sN" step="0.01" min="0.01" value="1" aria-label="Curve scale"></div>
+  <div class="hint">Scales the imported curve; the c's scale with it, so the match stays.</div>
+  <div class="row"><button id="bNormCurve" title="Scale the curve so its best-fit c's have squares adding to 1">Normalize curve (Σc² = 1)</button></div>
+  <div class="sep"></div>
+  <h2>Chances: P<sub>n</sub> = c<sub>n</sub>² / Σc²</h2>
+  <div class="probs" id="probs"></div>
+  <div class="lbl" id="sumsq" style="margin-top:4px"></div>
+ </section>
+
+ <div class="col src">
+ <section class="card">
+  <h2>Curve source: paste (Ctrl+V), drop or choose a screenshot</h2>
+  <div class="row"><label class="btn">Choose image…<input type="file" id="file" accept="image/*"></label>
+   <button id="bDemo">Try the 12/07 sombrero</button></div>
+  <div class="row"><span class="lbl">Tool:</span>
+   <button id="tRegion" class="on" title="Drag a box around the curve">Region</button>
+   <button id="tColor" title="Click on the curve to pick its color">Color</button>
+   <button id="tEnds" title="Click the left end, then the right end of the curve (x = 0 and x = w on the ψ = 0 line)">Ends</button>
+   <button id="tOne" title="Click a point at ψ = 1 (for example the 1 grid line)">ψ = 1</button></div>
+  <div id="imgwrap"><div id="empty">No image yet. Paste a screenshot (Ctrl+V), drop a file, or try the 12/07 sombrero.</div><canvas id="src" hidden></canvas></div>
+  <div class="msg" id="msg"></div>
+  <div class="row"><select id="mode" aria-label="Curve color mode" style="width:auto"><option value="auto">color: auto</option><option value="pick">color: picked</option><option value="dark">dark ink</option></select>
+   <label class="ck">tol <input type="range" id="tol" min="20" max="180" value="80" style="width:80px"></label>
+   <label class="ck" title="Treat ψ = 0 as horizontal (best for screenshots). Turn off for tilted photos."><input type="checkbox" id="ckLevel" checked> level ψ = 0</label></div>
+  <div class="row"><button id="bReset" class="x">Reset region</button><button id="bAutoEnds" class="x">Auto ends</button><button id="bClearOne" class="x">Clear ψ = 1</button></div>
+  <details class="hint"><summary>How the curve is read</summary>The widest stroke of the curve color is kept (text, axes and grid lines are dropped). Its leftmost and rightmost points become (0, 0) and (<i>w</i>, 0). If the ends are hidden (wall dots, labels), use <b>Ends</b> and click the two wall points. Without a ψ = 1 click, the curve is scaled so its best-fit c's are normalized.</details>
+ </section>
+ <section class="card">
+  <h2>Team guesses</h2>
+  <div class="row"><input type="text" id="team" placeholder="Team name" style="flex:1"><button id="bSave">Save c's</button></div>
+  <table><thead><tr><th>Team</th><th>c₁ … c₆</th><th class="num">Match</th><th></th></tr></thead><tbody id="board"></tbody></table>
+  <div class="hint" style="margin-top:4px">Click a row to load its c's.</div>
+ </section>
+ </div>
+</div>
+
+<script>
+{
+const N=6, NS=601, $=id=>document.getElementById(id);
+const U=Array.from({length:NS},(_,i)=>i/(NS-1));
+const BASIS=Array.from({length:N},(_,k)=>U.map(u=>Math.sin((k+1)*Math.PI*u)));
+let manEnds=null, c=new Array(N).fill(0), raw=null, B=1, scale=1, calib=null, img=null, roi=null, pickRGB=null, tool='region', pts=null, ends=null;
+let board=[]; try{board=JSON.parse(localStorage.getItem('swf-board')||'[]')}catch(e){}
+
+// ---------- coefficient rows
+$('crows').innerHTML=Array.from({length:N},(_,k)=>`<div class="crow"><b style="color:var(--k${k+1})">c<sub>${k+1}</sub></b><input type="range" style="accent-color:var(--k${k+1})" id="r${k}" min="-2" max="2" step="0.01" value="0" aria-label="c${k+1} slider"><input type="number" id="n${k}" step="0.01" value="0" aria-label="c${k+1}"></div>`).join('');
+for(let k=0;k<N;k++){
+  $('r'+k).addEventListener('input',e=>{c[k]=+e.target.value;$('n'+k).value=c[k].toFixed(2);update()});
+  $('n'+k).addEventListener('input',e=>{const v=parseFloat(e.target.value);if(isFinite(v)){c[k]=v;$('r'+k).value=v;update()}});
+}
+function syncC(){for(let k=0;k<N;k++){$('r'+k).value=c[k];$('n'+k).value=(Math.round(c[k]*100)/100).toFixed(2)}}
+
+// ---------- math
+const trap=f=>{let s=0;for(let i=1;i<NS;i++)s+=(f[i]+f[i-1])/2;return s/(NS-1)};
+const curve=()=>raw?raw.map(v=>v*B*scale):null;
+const mixOf=cc=>U.map((u,i)=>cc.reduce((s,ck,k)=>s+ck*BASIS[k][i],0));
+const fitOf=psi=>BASIS.map(b=>2*trap(psi.map((v,i)=>v*b[i])));
+function matchOf(cc){const p=curve();if(!p)return null;const m=mixOf(cc);const r=p.map((v,i)=>v-m[i]);
+  const den=trap(p.map(v=>v*v));return{r,m,score:den>0?1-trap(r.map(v=>v*v))/den:0,rms:Math.sqrt(trap(r.map(v=>v*v)))}}
+
+// ---------- plots
+function setup(cv){const d=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
+  const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);return{g,W,H}}
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color||'#888'};
+function nice(m){const e=Math.pow(10,Math.floor(Math.log10(m)));for(const f of[1,2,2.5,5,10])if(f*e>=m/4)return f*e;return e}
+function axes(g,W,H,lo,hi,ticks){const L=46,R=W-14,T=10,Bm=H-24,X=u=>L+(R-L)*u,Y=v=>Bm-(Bm-T)*(v-lo)/(hi-lo);
+  g.font='13px Inter,system-ui,sans-serif';g.fillStyle=css('--mute');g.textAlign='right';g.textBaseline='middle';
+  const st=nice(hi-lo);g.strokeStyle=css('--grid');g.lineWidth=1;
+  for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st){g.beginPath();g.moveTo(L,Y(v));g.lineTo(R,Y(v));g.stroke();if(ticks)g.fillText((+v.toFixed(3)).toString().replace('-','−'),L-6,Y(v))}
+  g.strokeStyle=css('--mute');g.setLineDash([4,3]);g.beginPath();g.moveTo(L,Y(0));g.lineTo(R,Y(0));g.stroke();g.setLineDash([]);
+  g.fillStyle=css('--line');g.fillRect(L-7,T,7,Bm-T);g.fillRect(R,T,7,Bm-T);
+  g.fillStyle=css('--mute');g.textAlign='center';g.textBaseline='top';g.font='italic 15px Literata,Georgia,serif';g.fillText('0',L,Bm+5);g.fillText('w',R,Bm+5);g.fillText('x',(L+R)/2,Bm+5);
+  return{X,Y}}
+function line(g,X,Y,arr,col,w,a=1){g.globalAlpha=a;g.strokeStyle=col;g.lineWidth=w;g.lineJoin='round';g.beginPath();arr.forEach((v,i)=>i?g.lineTo(X(U[i]),Y(v)):g.moveTo(X(U[i]),Y(v)));g.stroke();g.globalAlpha=1}
+function draw(){
+  const P=setup($('plot')),R=setup($('resid')),p=curve(),m=mixOf(c),show=$('ckPieces').checked;
+  const all=(p||[]).concat(m);let lo=Math.min(-1,...all),hi=Math.max(1,...all);const pad=(hi-lo)*.08;lo-=pad;hi+=pad;
+  const{X,Y}=axes(P.g,P.W,P.H,lo,hi,P.W>380);
+  if(show)for(let k=0;k<N;k++)if(c[k])line(P.g,X,Y,BASIS[k].map(v=>v*c[k]),css('--k'+(k+1)),1.6,.75);
+  if(p)line(P.g,X,Y,p,css('--curve'),5,.85);
+  line(P.g,X,Y,m,css('--car'),2.6);
+  if(!p){P.g.fillStyle=css('--mute');P.g.font='15px Inter,system-ui';P.g.textAlign='center';P.g.fillText('Load a curve below (paste a screenshot, or try the sombrero)',P.W/2,22)}
+  const mt=matchOf(c);
+  if(mt){const rr=mt.r;let a=Math.max(...rr.map(Math.abs),.15*(hi-lo)/2);const ax=axes(R.g,R.W,R.H,-a*1.1,a*1.1,R.W>380);
+    R.g.fillStyle=css('--res');R.g.beginPath();R.g.moveTo(ax.X(0),ax.Y(0));rr.forEach((v,i)=>R.g.lineTo(ax.X(U[i]),ax.Y(v)));R.g.lineTo(ax.X(1),ax.Y(0));R.g.fill();
+    line(R.g,ax.X,ax.Y,rr,css('--car'),1.8);
+    $('match').textContent=(Math.max(0,mt.score)*100).toFixed(1)+'%';$('rms').textContent=mt.rms.toFixed(3)}
+  else{axes(R.g,R.W,R.H,-1,1,false);$('match').textContent='–';$('rms').textContent='–'}
+  const C=setup($('comp')),cm=Math.max(.5,...c.map(Math.abs))*1.1,ac=axes(C.g,C.W,C.H,-cm,cm,C.W>380);
+  for(let k=N-1;k>=0;k--)if(c[k])line(C.g,ac.X,ac.Y,BASIS[k].map(v=>v*c[k]),css('--k'+(k+1)),2.4);
+  $('compLeg').innerHTML='<span>Pieces of your mix:</span>'+c.map((v,k)=>`<span style="color:var(--k${k+1});font-weight:600;opacity:${v?1:.35}"><span class="sw" style="background:var(--k${k+1})"></span>${(Math.round(v*100)/100).toFixed(2).replace('-','−')} ψ<sub>${k+1}</sub></span>`).join('')
+}
+function update(){draw();
+  const s2=c.reduce((s,v)=>s+v*v,0);
+  $('probs').innerHTML=c.map((v,k)=>{const pr=s2>0?v*v/s2:0;return`<span style="color:var(--k${k+1});font-weight:600">E<sub>${k+1}</sub></span><span class="bar"><i style="width:${(pr*100).toFixed(1)}%;background:var(--k${k+1})"></i></span><span>${(pr*100).toFixed(1)}%</span>`}).join('');
+  $('sumsq').textContent='Σc² = '+s2.toFixed(3)+(Math.abs(s2-1)<.005?' (normalized)':'');
+  renderBoard()}
+
+// ---------- scale
+function setScale(v,moveC=true){v=Math.max(.01,v);if(moveC){const r=v/scale;c=c.map(x=>x*r);syncC()}scale=v;$('sN').value=v.toFixed(2);$('sR').value=Math.log10(v);update()}
+$('sR').addEventListener('input',e=>setScale(Math.pow(10,+e.target.value)));
+$('sN').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(isFinite(v)&&v>0)setScale(v)});
+$('bNormCurve').onclick=()=>{if(!raw)return;const f=fitOf(curve());const s=Math.sqrt(f.reduce((a,v)=>a+v*v,0));if(s>0)setScale(scale/s)};
+$('bZero').onclick=()=>{c=c.map(()=>0);syncC();update()};
+$('bNormC').onclick=()=>{const s=Math.sqrt(c.reduce((a,v)=>a+v*v,0));if(s>0){c=c.map(v=>v/s);syncC();update()}};
+const LOCKN=3;const locked=()=>$('ckLock').checked;
+function applyLock(){const L=locked();for(let k=LOCKN;k<N;k++){if(L)c[k]=0;$('r'+k).disabled=L;$('n'+k).disabled=L;$('r'+k).closest('.crow').style.opacity=L?.35:1}syncC();update()}
+$('ckLock').onchange=applyLock;
+$('bFit').onclick=()=>{if(!raw)return;c=fitOf(curve());if(locked())for(let k=LOCKN;k<N;k++)c[k]=0;syncC();update()};
+$('ckPieces').onchange=draw;
+
+// ---------- image import
+const src=$('src'),sg=src.getContext('2d',{willReadFrequently:true});let data=null;
+function loadImage(im){const k=Math.min(1,1800/Math.max(im.width,im.height));const w=Math.round(im.width*k),h=Math.round(im.height*k);
+  const off=document.createElement('canvas');off.width=w;off.height=h;const og=off.getContext('2d');og.fillStyle='#fff';og.fillRect(0,0,w,h);og.drawImage(im,0,0,w,h);
+  img=off;data=og.getImageData(0,0,w,h).data;roi=null;calib=null;manEnds=null;pickRGB=null;if($('mode').value==='pick')$('mode').value='auto';
+  src.width=w;src.height=h;src.hidden=false;$('empty').hidden=true;extract()}
+function fromBlob(b){if(!b||!/^image\//.test(b.type)){msg('That is not an image file.',1);return}const u=URL.createObjectURL(b),im=new Image();im.onload=()=>{loadImage(im);URL.revokeObjectURL(u)};im.onerror=()=>msg('Could not read that image.',1);im.src=u}
+$('file').onchange=e=>fromBlob(e.target.files[0]);
+document.addEventListener('paste',e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();fromBlob(it.getAsFile())}});
+const wrap=$('imgwrap');['dragenter','dragover'].forEach(t=>wrap.addEventListener(t,e=>{e.preventDefault();wrap.classList.add('drag')}));
+['dragleave','drop'].forEach(t=>wrap.addEventListener(t,e=>{e.preventDefault();wrap.classList.remove('drag')}));
+wrap.addEventListener('drop',e=>fromBlob(e.dataTransfer.files[0]));
+function msg(t,err){$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')}
+
+function rgbAt(x,y){const i=(y*img.width+x)*4;return[data[i],data[i+1],data[i+2]]}
+function hsv(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;if(d){if(mx===r)h=((g-b)/d+6)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4}return[h*60,mx?d/mx:0,mx/255]}
+function region(){return roi||{x0:0,y0:0,x1:img.width-1,y1:img.height-1}}
+function matcher(){const mode=$('mode').value,tol=+$('tol').value,R=region();
+  if(mode==='pick'&&pickRGB){const t=tol*tol;return(r,g,b)=>(r-pickRGB[0])**2+(g-pickRGB[1])**2+(b-pickRGB[2])**2<t}
+  if(mode==='dark')return(r,g,b)=>.3*r+.59*g+.11*b<tol;
+  const bins=new Float64Array(36),acc=Array.from({length:36},()=>[0,0,0]);let n=0;
+  for(let y=R.y0;y<=R.y1;y+=2)for(let x=R.x0;x<=R.x1;x+=2){const[r,g,b]=rgbAt(x,y),[h,s,v]=hsv(r,g,b);if(s>.4&&v>.25){const k=Math.floor(h/10)%36;bins[k]+=s;acc[k][0]+=r;acc[k][1]+=g;acc[k][2]+=b;n++}}
+  if(n<20){msg('No colorful curve found: using dark ink. Pick the curve color if this is wrong.');return(r,g,b)=>.3*r+.59*g+.11*b<tol}
+  let best=0;for(let k=1;k<36;k++)if(bins[k]>bins[best])best=k;
+  const cnt=acc[best].reduce((a,v)=>a,0);let m=0;for(let y=R.y0;y<=R.y1;y+=2)for(let x=R.x0;x<=R.x1;x+=2){const[r,g,b]=rgbAt(x,y),[h,s,v]=hsv(r,g,b);if(s>.4&&v>.25&&Math.floor(h/10)%36===best)m++}
+  const tgt=acc[best].map(v=>v/Math.max(1,m)),t=tol*tol;return(r,g,b)=>(r-tgt[0])**2+(g-tgt[1])**2+(b-tgt[2])**2<t}
+// mask of curve-colored pixels in the region, minus long straight lines (axes, grid lines, walls),
+// then keep the widest connected stroke (plus pieces that continue it), so text and labels drop out
+function curveMask(){
+  const R=region(),ok=matcher(),W=R.x1-R.x0+1,H=R.y1-R.y0+1,M=new Uint8Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(ok(...rgbAt(R.x0+x,R.y0+y)))M[y*W+x]=1;
+  const rowN=new Int32Array(H),colN=new Int32Array(W);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(M[y*W+x]){rowN[y]++;colN[x]++}
+  for(let y=0;y<H;y++)if(rowN[y]>.45*W)for(let x=0;x<W;x++)M[y*W+x]=0;
+  for(let x=0;x<W;x++)if(colN[x]>.45*H)for(let y=0;y<H;y++)M[y*W+x]=0;
+  const lab=new Int32Array(W*H),comps=[],st=[],r=2;
+  for(let i=0;i<W*H;i++){if(!M[i]||lab[i])continue;const c={id:comps.length+1,n:0,x0:1e9,x1:-1,l:[0,0,0],rr:[0,0,0]};
+    lab[i]=c.id;st.push(i);
+    while(st.length){const j=st.pop(),x=j%W,y=(j-x)/W;c.n++;if(x<c.x0)c.x0=x;if(x>c.x1)c.x1=x;
+      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const k=Y*W+X;if(M[k]&&!lab[k]){lab[k]=c.id;st.push(k)}}}
+    comps.push(c)}
+  if(!comps.length)return null;
+  for(let i=0;i<W*H;i++){const id=lab[i];if(!id)continue;const c=comps[id-1],x=i%W,y=(i-x)/W;
+    if(x<=c.x0+1){c.l[0]+=x;c.l[1]+=y;c.l[2]++}if(x>=c.x1-1){c.rr[0]+=x;c.rr[1]+=y;c.rr[2]++}}
+  const end=p=>[p[0]/p[2],p[1]/p[2]],d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  comps.forEach(c=>{c.L=end(c.l);c.R=end(c.rr)});
+  const main=comps.reduce((a,c)=>c.x1-c.x0>a.x1-a.x0?c:a),keep=new Set([main.id]);let L=main.L,Rt=main.R,grew=true;
+  while(grew){grew=false;for(const c of comps){if(keep.has(c.id)||c.n<12)continue;
+    if(d(c.R,L)<16&&c.x1<=L[0]+3){keep.add(c.id);L=c.L;grew=true}else if(d(c.L,Rt)<16&&c.x0>=Rt[0]-3){keep.add(c.id);Rt=c.R;grew=true}}}
+  for(let i=0;i<W*H;i++)M[i]=lab[i]&&keep.has(lab[i])?1:0;
+  return{M,W,H,R}}
+function extract(){
+  if(!img)return;const mk=curveMask();
+  if(!mk){raw=null;pts=null;ends=null;msg('No curve found in this region. Try another color mode, the Curve color tool, or a larger tolerance.',1);drawSrc();update();return}
+  const{M,W,H,R}=mk,cols=[];
+  for(let x=0;x<W;x++){const runs=[];let s=-1;
+    for(let y=0;y<=H;y++){const hit=y<H&&M[y*W+x];if(hit&&s<0)s=y;if(!hit&&s>=0){runs.push([R.y0+s,R.y0+y-1]);s=-1}}
+    cols.push(runs)}
+  const ys=new Array(cols.length).fill(null);let prev=null;
+  for(let i=0;i<cols.length;i++){const rs=cols[i];if(!rs.length)continue;let pick;
+    if(prev===null)pick=rs.reduce((a,r)=>r[1]-r[0]>a[1]-a[0]?r:a);else pick=rs.reduce((a,r)=>Math.abs((r[0]+r[1])/2-prev)<Math.abs((a[0]+a[1])/2-prev)?r:a);
+    ys[i]=(pick[0]+pick[1])/2;prev=ys[i]}
+  for(let i=0;i<ys.length;){if(ys[i]===null){i++;continue}let j=i;while(j<ys.length&&ys[j]!==null)j++;if(j-i<5)for(let k=i;k<j;k++)ys[k]=null;i=j}
+  const idx=ys.map((v,i)=>v===null?-1:i).filter(i=>i>=0);
+  if(idx.length<20){raw=null;pts=null;ends=null;msg('No curve found in this region. Try another color mode, the Curve color tool, or a larger tolerance.',1);drawSrc();update();return}
+  const man=manEnds&&manEnds.length===2;let iL,iR,yL,yR,xs,vs;
+  if(man){const[a,b]=manEnds[0][0]<manEnds[1][0]?manEnds:[manEnds[1],manEnds[0]];iL=a[0]-R.x0;iR=b[0]-R.x0;yL=a[1];yR=b[1]}
+  else{iL=idx[0];iR=idx[idx.length-1];yL=ys[iL];yR=ys[iR]}
+  if($('ckLevel').checked){const m=(yL+yR)/2;yL=yR=m}
+  const span=Math.max(1,iR-iL),base=i=>yL+(yR-yL)*(i-iL)/span;
+  const inside=idx.filter(i=>i>iL&&i<iR);
+  xs=[iL,...inside,iR];vs=[0,...inside.map(i=>base(i)-ys[i]),0];
+  raw=U.map(u=>{const t=iL+u*span;let a=0,b=xs.length-1;while(b-a>1){const mid=(a+b)>>1;if(xs[mid]<=t)a=mid;else b=mid}
+    const f=xs[b]===xs[a]?0:(t-xs[a])/(xs[b]-xs[a]);return vs[a]+(vs[b]-vs[a])*Math.max(0,Math.min(1,f))});
+  raw[0]=0;raw[NS-1]=0;
+  pts=idx.map(i=>[R.x0+i,ys[i]]);ends=[[R.x0+iL,yL],[R.x0+iR,yR]];
+  if(calib){const t=(calib[0]-ends[0][0])/(ends[1][0]-ends[0][0]);const yb=yL+(yR-yL)*t;const px=yb-calib[1];B=Math.abs(px)>2?1/px:B;scale=1;
+    msg(`Curve found: ${idx.length} columns. Scale set by your ψ = 1 click (${px.toFixed(0)} px per unit).`)}
+  else{const f=fitOf(raw);const s=Math.sqrt(f.reduce((a,v)=>a+v*v,0));B=s>0?1/s:1;scale=1;
+    msg(`Curve found: ${idx.length} columns. Scaled so the best-fit c's are normalized (click "ψ = 1 level" to use the picture's own scale).`)}
+  $('sN').value='1.00';$('sR').value=0;drawSrc();update()}
+function drawSrc(){if(!img)return;sg.drawImage(img,0,0);const R=region(),k=img.width/Math.max(300,src.clientWidth||img.width);
+  sg.lineWidth=2*k;if(roi){sg.strokeStyle='#0b4f8a';sg.setLineDash([6*k,4*k]);sg.strokeRect(R.x0,R.y0,R.x1-R.x0,R.y1-R.y0);sg.setLineDash([])}
+  if(pts){sg.fillStyle='rgba(0,168,98,.9)';pts.forEach(([x,y],i)=>{if(i%2===0)sg.fillRect(x-1.2*k,y-1.2*k,2.4*k,2.4*k)});
+    sg.strokeStyle='#00a862';sg.setLineDash([5*k,4*k]);sg.beginPath();sg.moveTo(...ends[0]);sg.lineTo(...ends[1]);sg.stroke();sg.setLineDash([]);
+    ends.forEach(([x,y],i)=>{sg.fillStyle='#00a862';sg.beginPath();sg.arc(x,y,6*k,0,7);sg.fill();sg.fillStyle='#003d24';sg.font=`${14*k}px Inter,sans-serif`;sg.fillText(i?'w':'0',x-4*k,y+22*k)})}
+  if(manEnds&&manEnds.length===1){sg.fillStyle='#0b4f8a';sg.beginPath();sg.arc(manEnds[0][0],manEnds[0][1],6*k,0,7);sg.fill()}
+  if(calib){sg.strokeStyle='#c1121f';sg.setLineDash([3*k,3*k]);sg.beginPath();sg.moveTo(0,calib[1]);sg.lineTo(img.width,calib[1]);sg.stroke();sg.setLineDash([]);sg.fillStyle='#c1121f';sg.font=`${14*k}px Inter,sans-serif`;sg.fillText('ψ = 1',calib[0]+6*k,calib[1]-6*k)}}
+
+// ---------- image tools
+const TOOLS={tRegion:'region',tColor:'color',tEnds:'ends',tOne:'one'};Object.keys(TOOLS).forEach(id=>$(id).onclick=()=>{tool=TOOLS[id];Object.keys(TOOLS).forEach(j=>$(j).classList.toggle('on',j===id));if(tool==='ends'){manEnds=[];msg('Click the LEFT end of the curve (x = 0, ψ = 0), then the RIGHT end (x = w).')}});
+const at=e=>{const b=src.getBoundingClientRect();return[Math.round((e.clientX-b.left)*img.width/b.width),Math.round((e.clientY-b.top)*img.height/b.height)]};
+let drag=null;
+src.addEventListener('pointerdown',e=>{if(!img)return;const p=at(e);
+  if(tool==='color'){pickRGB=rgbAt(...p);$('mode').value='pick';extract();return}
+  if(tool==='one'){calib=p;extract();return}
+  if(tool==='ends'){manEnds=(manEnds&&manEnds.length<2?manEnds:[]).concat([p]);if(manEnds.length===2)extract();else{msg('Now click the RIGHT end (x = w).');drawSrc()}return}
+  drag=p;src.setPointerCapture(e.pointerId)});
+src.addEventListener('pointermove',e=>{if(!drag)return;const p=at(e);roi={x0:Math.max(0,Math.min(drag[0],p[0])),y0:Math.max(0,Math.min(drag[1],p[1])),x1:Math.min(img.width-1,Math.max(drag[0],p[0])),y1:Math.min(img.height-1,Math.max(drag[1],p[1]))};pts=null;drawSrc()});
+src.addEventListener('pointerup',()=>{if(!drag)return;drag=null;if(roi&&(roi.x1-roi.x0<15||roi.y1-roi.y0<15))roi=null;extract()});
+$('bReset').onclick=()=>{roi=null;extract()};$('bAutoEnds').onclick=()=>{manEnds=null;extract()};$('bClearOne').onclick=()=>{calib=null;extract()};
+$('mode').onchange=()=>{if($('mode').value==='pick'&&!pickRGB){msg('Use the Curve color tool and click on the curve.',1);return}extract()};
+$('tol').onchange=extract;$('ckLevel').onchange=extract;
+
+// ---------- demo: a screenshot-like picture of the 12/07 worksheet sombrero (0.72 psi1 - 0.64 psi3)
+$('bDemo').onclick=()=>{const w=900,h=420,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,w,h);const x0=90,x1=w-60,yb=200,un=110;
+  g.fillStyle='#ddd';g.strokeStyle='#666';g.fillRect(x0-20,30,20,340);g.strokeRect(x0-20,30,20,340);g.fillRect(x1,30,20,340);g.strokeRect(x1,30,20,340);
+  g.font='22px Segoe UI,Arial';g.fillStyle='#555';g.textAlign='right';
+  for(const v of[1.5,1,.5,-.5,-1]){g.strokeStyle=Math.abs(v)===1?'#bbb':'#ddd';g.setLineDash([3,4]);g.beginPath();g.moveTo(x0,yb-v*un);g.lineTo(x1,yb-v*un);g.stroke();g.fillText(String(v).replace('-','−'),x0-28,yb-v*un+7)}
+  g.strokeStyle='#999';g.setLineDash([8,6]);g.beginPath();g.moveTo(x0,yb);g.lineTo(x1,yb);g.stroke();g.setLineDash([]);g.fillText('0',x0-28,yb+7);
+  g.strokeStyle='#c8102e';g.lineWidth=5;g.beginPath();for(let i=0;i<=400;i++){const u=i/400,v=.72*Math.sin(Math.PI*u)-.64*Math.sin(3*Math.PI*u);const X=x0+(x1-x0)*u,Y=yb-v*un;i?g.lineTo(X,Y):g.moveTo(X,Y)}g.stroke();
+  g.fillStyle='#333';g.font='italic 26px Cambria,serif';g.textAlign='center';g.fillText('0',x0,400);g.fillText('w',x1,400);
+  const im=new Image();im.onload=()=>{loadImage(im);calib=[x0+40,yb-un];extract()};im.src=cv.toDataURL()};
+
+// ---------- team guesses
+function renderBoard(){const rows=board.map((t,i)=>({t,i,m:matchOf(t.c)})).sort((a,b)=>(b.m?b.m.score:-1)-(a.m?a.m.score:-1));
+  $('board').innerHTML=rows.length?rows.map(({t,i,m})=>`<tr class="pick" data-i="${i}"><td>${esc(t.name)}</td><td class="num">${t.c.map(v=>v.toFixed(2)).join(', ')}</td><td class="num">${m?(Math.max(0,m.score)*100).toFixed(1)+'%':'–'}</td><td><button class="x" data-del="${i}" aria-label="Delete ${esc(t.name)}">×</button></td></tr>`).join(''):'<tr><td colspan="4" class="hint">No guesses saved yet. Type a team name, set the c\'s, and save.</td></tr>'}
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const store=()=>{try{localStorage.setItem('swf-board',JSON.stringify(board))}catch(e){}};
+$('bSave').onclick=()=>{const name=$('team').value.trim()||('Team '+(board.length+1));board.push({name,c:c.map(v=>Math.round(v*100)/100)});store();$('team').value='';renderBoard()};
+$('board').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){board.splice(+d.dataset.del,1);store();renderBoard();return}
+  const r=e.target.closest('tr[data-i]');if(r){c=board[+r.dataset.i].c.slice();if(c.slice(LOCKN).some(v=>v)&&locked()){$('ckLock').checked=false;applyLock()}syncC();update()}});
+
+window.__swf={get raw(){return raw},get ends(){return ends},get pts(){return pts},setEnds(e){manEnds=e;extract()}};
+const ro=new ResizeObserver(()=>draw());['plot','resid','comp'].forEach(id=>ro.observe($(id)));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+applyLock();
+}
+</script>
+</body>
+</html>
