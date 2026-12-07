@@ -105,7 +105,7 @@ input[type=file]{display:none}
  <section class="card">
   <h2>Curve source: paste (Ctrl+V), drop or choose a screenshot</h2>
   <div class="row"><label class="btn">Choose image…<input type="file" id="file" accept="image/*"></label>
-   <button id="bDemo">Try the 12/07 sombrero</button></div>
+   <button id="bDemo">Try the 12/07 sombrero</button><button id="bDemo2">Try a complicated squiggle</button></div>
   <div class="row"><span class="lbl">Tool:</span>
    <button id="tRegion" class="on" title="Drag a box around the curve">Region</button>
    <button id="tColor" title="Click on the curve to pick its color">Color</button>
@@ -308,16 +308,21 @@ $('bReset').onclick=()=>{roi=null;extract()};$('bAutoEnds').onclick=()=>{manEnds
 $('mode').onchange=()=>{if($('mode').value==='pick'&&!pickRGB){msg('Use the Curve color tool and click on the curve.',1);return}extract()};
 $('tol').onchange=extract;$('ckLevel').onchange=extract;
 
-// ---------- demo: a screenshot-like picture of the 12/07 worksheet sombrero (0.72 psi1 - 0.64 psi3)
-$('bDemo').onclick=()=>{const w=900,h=420,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');
+// ---------- demos: screenshot-like pictures (axes, grid lines, labels) that go through the same curve finder
+// sombrero = the 12/07 worksheet's 0.72 psi1 - 0.64 psi3; squiggle = a lopsided six-wave mix that needs c4 to c6
+const DEMOS={somb:{f:u=>.72*Math.sin(Math.PI*u)-.64*Math.sin(3*Math.PI*u),col:'#c8102e',wob:0},
+  squig:{f:u=>[.45,.5,-.3,.4,.25,-.3].reduce((s,ck,k)=>s+ck*Math.sin((k+1)*Math.PI*u),0),col:'#1a4fa0',wob:1.2,note:'A lopsided squiggle: with only c₁–c₃ even the best fit misses. Untick the lock to use c₄–c₆.'}};
+function demo(d){const w=900,h=420,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');
   g.fillStyle='#fff';g.fillRect(0,0,w,h);const x0=90,x1=w-60,yb=200,un=110;
   g.fillStyle='#ddd';g.strokeStyle='#666';g.fillRect(x0-20,30,20,340);g.strokeRect(x0-20,30,20,340);g.fillRect(x1,30,20,340);g.strokeRect(x1,30,20,340);
   g.font='22px Segoe UI,Arial';g.fillStyle='#555';g.textAlign='right';
   for(const v of[1.5,1,.5,-.5,-1]){g.strokeStyle=Math.abs(v)===1?'#bbb':'#ddd';g.setLineDash([3,4]);g.beginPath();g.moveTo(x0,yb-v*un);g.lineTo(x1,yb-v*un);g.stroke();g.fillText(String(v).replace('-','−'),x0-28,yb-v*un+7)}
   g.strokeStyle='#999';g.setLineDash([8,6]);g.beginPath();g.moveTo(x0,yb);g.lineTo(x1,yb);g.stroke();g.setLineDash([]);g.fillText('0',x0-28,yb+7);
-  g.strokeStyle='#c8102e';g.lineWidth=5;g.beginPath();for(let i=0;i<=400;i++){const u=i/400,v=.72*Math.sin(Math.PI*u)-.64*Math.sin(3*Math.PI*u);const X=x0+(x1-x0)*u,Y=yb-v*un;i?g.lineTo(X,Y):g.moveTo(X,Y)}g.stroke();
+  g.strokeStyle=d.col;g.lineWidth=5;g.lineJoin='round';g.beginPath();for(let i=0;i<=400;i++){const u=i/400,v=d.f(u)+(i&&i<400?d.wob*.006*Math.sin(37*u)*Math.sin(Math.PI*u):0);const X=x0+(x1-x0)*u,Y=yb-v*un;i?g.lineTo(X,Y):g.moveTo(X,Y)}g.stroke();
   g.fillStyle='#333';g.font='italic 26px Cambria,serif';g.textAlign='center';g.fillText('0',x0,400);g.fillText('w',x1,400);
-  const im=new Image();im.onload=()=>{loadImage(im);calib=[x0+40,yb-un];extract()};im.src=cv.toDataURL()};
+  const im=new Image();im.onload=()=>{loadImage(im);calib=[x0+40,yb-un];extract();if(d.note)msg(d.note)};im.src=cv.toDataURL()}
+$('bDemo').onclick=()=>demo(DEMOS.somb);
+$('bDemo2').onclick=()=>demo(DEMOS.squig);
 
 // ---------- team guesses
 function renderBoard(){const rows=board.map((t,i)=>({t,i,m:matchOf(t.c)})).sort((a,b)=>(b.m?b.m.score:-1)-(a.m?a.m.score:-1));
