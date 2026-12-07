@@ -93,8 +93,8 @@ input[type=file]{display:none}
   <div class="sep"></div>
   <h2>Curve scale</h2>
   <div class="crow"><b>×</b><input type="range" id="sR" min="-1.2" max="1.2" step="0.005" value="0" aria-label="Curve scale (log slider)"><input type="number" id="sN" step="0.01" min="0.01" value="1" aria-label="Curve scale"></div>
-  <div class="hint">Scales the imported curve; the c's scale with it, so the match stays.</div>
-  <div class="row"><button id="bNormCurve" title="Scale the curve so its best-fit c's have squares adding to 1">Normalize curve (Σc² = 1)</button></div>
+  <div class="hint">Stretches the imported curve up or down to match your mix's height. Your c's stay as they are.</div>
+  <div class="row"><button id="bMatchH" title="Pick the stretch that makes the curve fit your current mix best">Match height to my mix</button><button id="bNormCurve" title="Scale the curve so its best-fit c's have squares adding to 1">Normalize curve</button></div>
   <div class="sep"></div>
   <h2>Chances: P<sub>n</sub> = c<sub>n</sub>² / Σc²</h2>
   <div class="probs" id="probs"></div>
@@ -192,9 +192,14 @@ function update(){draw();
   renderBoard()}
 
 // ---------- scale
-function setScale(v,moveC=true){v=Math.max(.01,v);if(moveC){const r=v/scale;c=c.map(x=>x*r);syncC()}scale=v;$('sN').value=v.toFixed(2);$('sR').value=Math.log10(v);update()}
+function setScale(v){v=Math.max(.01,Math.min(100,v));scale=v;$('sN').value=v.toFixed(2);$('sR').value=Math.log10(v);update()}
 $('sR').addEventListener('input',e=>setScale(Math.pow(10,+e.target.value)));
 $('sN').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(isFinite(v)&&v>0)setScale(v)});
+// best stretch for the current mix: least squares, s = area(curve1·mix) / area(curve1²), curve1 = curve at scale 1
+$('bMatchH').onclick=()=>{if(!raw)return;const p1=raw.map(v=>v*B),m=mixOf(c),num=trap(p1.map((v,i)=>v*m[i])),den=trap(p1.map(v=>v*v));
+  if(!c.some(v=>v)){msg('Set some c’s first: the curve is stretched to match your mix.',1);return}
+  let s=num/den;if(!(s>0)){const a=Math.max(...m.map(Math.abs)),b=Math.max(...p1.map(Math.abs));s=b>0?a/b:1;msg('Your mix looks upside down compared with the curve; heights matched by the tallest point instead.')}
+  setScale(s)};
 $('bNormCurve').onclick=()=>{if(!raw)return;const f=fitOf(curve());const s=Math.sqrt(f.reduce((a,v)=>a+v*v,0));if(s>0)setScale(scale/s)};
 $('bZero').onclick=()=>{c=c.map(()=>0);syncC();update()};
 $('bNormC').onclick=()=>{const s=Math.sqrt(c.reduce((a,v)=>a+v*v,0));if(s>0){c=c.map(v=>v/s);syncC();update()}};
